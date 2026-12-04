@@ -26,7 +26,17 @@ export async function answerPendingMessage(leadId: string): Promise<AnswerPendin
   const hoursSince = (Date.now() - last.createdAt.getTime()) / (1000 * 60 * 60);
   if (usesTemplates() && hoursSince >= FREE_TEXT_WINDOW_HOURS) return "outside_window";
 
-  const text = last.content?.trim() || `[o cliente enviou ${last.type.toLowerCase()} sem texto; responda com base na conversa]`;
+  // Foto, vídeo, áudio ou documento: aqui a IA não reabre o arquivo. Ela agradece, diz que a equipe vai olhar e só
+  // pergunta algo se for realmente necessário para andar com o atendimento, sem fingir que viu ou ouviu.
+  const typeLabels: Record<string, string> = { IMAGE: "uma foto", VIDEO: "um vídeo", AUDIO: "um áudio", DOCUMENT: "um documento/arquivo" };
+  const mediaLabel = typeLabels[last.type];
+  const caption = last.content?.trim();
+  const text = mediaLabel
+    ? `[O cliente enviou ${mediaLabel}${caption ? ` com a legenda: "${caption}"` : ""}, mas você NÃO consegue abrir esse arquivo agora. ` +
+      `Não finja que viu ou ouviu o conteúdo. Responda com UMA mensagem curta e natural: confirme que recebeu, diga que a equipe vai ` +
+      `analisar e, só se for realmente necessário para avançar (ex: faltam as medidas, o tipo de obra ou o que ele precisa), faça ` +
+      `uma pergunta simples. Se não for necessário, não pergunte nada.]`
+    : caption || `[o cliente enviou ${last.type.toLowerCase()}; responda com base na conversa]`;
 
   let replyText: string;
   try {
