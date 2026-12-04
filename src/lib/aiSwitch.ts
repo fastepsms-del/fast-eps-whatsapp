@@ -63,3 +63,27 @@ export async function setOldLeadsFollowUp(enabled: boolean, updatedBy?: string):
     update: { value: { enabled }, updatedBy },
   });
 }
+
+const OPT_IN_KEY = "AI_OPTIN_LEADS";
+
+/** Leads antigos que um administrador reativou à mão: a IA volta a atendê-los mesmo sendo anteriores ao início dela. */
+export async function addAiOptIn(leadId: string, updatedBy?: string): Promise<void> {
+  const row = await prisma.knowledgeConfig.findUnique({ where: { key: OPT_IN_KEY } });
+  const ids = new Set(((row?.value as { ids?: string[] } | null)?.ids ?? []).filter((id) => typeof id === "string"));
+  ids.add(leadId);
+  const value = { ids: Array.from(ids) };
+  await prisma.knowledgeConfig.upsert({
+    where: { key: OPT_IN_KEY },
+    create: { key: OPT_IN_KEY, value, updatedBy },
+    update: { value, updatedBy },
+  });
+}
+
+export async function isAiOptedIn(leadId: string): Promise<boolean> {
+  try {
+    const row = await prisma.knowledgeConfig.findUnique({ where: { key: OPT_IN_KEY } });
+    return ((row?.value as { ids?: string[] } | null)?.ids ?? []).includes(leadId);
+  } catch {
+    return false;
+  }
+}

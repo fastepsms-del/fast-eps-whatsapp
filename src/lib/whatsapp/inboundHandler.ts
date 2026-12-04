@@ -5,7 +5,7 @@ import { markMessageAsRead, sendTextMessage, whatsappProvider } from "./client";
 import { earliestPriorConversation } from "./priorHistory";
 import { applyHumanHandoff, findOrCreateLeadByPhone, touchLeadInbound, touchLeadOutbound } from "@/lib/leads/leadService";
 import { recordMessage } from "@/lib/conversation/messageService";
-import { getNewLeadsOnlySince, isAiPaused } from "@/lib/aiSwitch";
+import { getNewLeadsOnlySince, isAiOptedIn, isAiPaused } from "@/lib/aiSwitch";
 import { processInboundTurn, buildUnavailableFallback } from "@/lib/ai/aiEngine";
 
 const STALE_MESSAGE_MS = 10 * 60 * 1000;
@@ -93,7 +93,7 @@ export async function handleInboundMessage(message: Parameters<typeof mapInbound
   }
 
   // Por enquanto a IA só atende quem nunca falou com a gente: lead que já existia é ignorado.
-  if (onlyNewSince && lead.createdAt < onlyNewSince) {
+  if (onlyNewSince && lead.createdAt < onlyNewSince && !(await isAiOptedIn(lead.id))) {
     // Contato antigo: a IA só faz follow-up. Se ele respondeu a um follow-up nosso, a equipe assume.
     const answeredFollowUp = lead.lastFollowUpAt && lead.lastFollowUpAt > (lead.lastInboundAt ?? new Date(0));
     if (answeredFollowUp && !lead.humanHandoff) {

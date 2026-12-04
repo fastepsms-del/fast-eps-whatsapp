@@ -21,6 +21,8 @@ const NOTICES: Record<string, string> = {
   sem_arquivo: "Escolha um arquivo para enviar.",
   arquivo_grande: `Arquivo grande demais (máximo ${MAX_MEDIA_BYTES / (1024 * 1024)} MB).`,
   falha_envio: "Não foi possível enviar o arquivo.",
+  ia_respondeu: "Atendimento automático reativado e a IA já respondeu o cliente que estava aguardando.",
+  ia_pausada: "Atendimento reativado, mas a IA está pausada no painel, então ela ainda não respondeu.",
 };
 
 export default async function LeadDetailPage({
@@ -72,7 +74,11 @@ export default async function LeadDetailPage({
         </div>
 
         {notice && (
-          <p className="mb-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p
+            className={`mb-2 rounded-md px-3 py-2 text-sm ${
+              searchParams.notice === "ia_respondeu" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+            }`}
+          >
             {notice}
             {searchParams.notice === "falha_envio" && searchParams.detail ? ` (${searchParams.detail})` : ""}
           </p>
