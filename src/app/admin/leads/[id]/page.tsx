@@ -22,6 +22,9 @@ const NOTICES: Record<string, string> = {
   arquivo_grande: `Arquivo grande demais (máximo ${MAX_MEDIA_BYTES / (1024 * 1024)} MB).`,
   falha_envio: "Não foi possível enviar o arquivo.",
   ia_respondeu: "Atendimento automático reativado e a IA já respondeu o cliente que estava aguardando.",
+  ia_em_atendimento_humano: "Este lead está em atendimento humano. Reative o atendimento automático primeiro.",
+  nada_pendente: "Não há mensagem do cliente aguardando resposta.",
+  fora_da_janela: "Passou de 24 horas desde a última mensagem do cliente; a Meta não permite resposta livre.",
   ia_pausada: "Atendimento reativado, mas a IA está pausada no painel, então ela ainda não respondeu.",
 };
 
@@ -41,6 +44,7 @@ export default async function LeadDetailPage({
     take: CONVERSATION_MESSAGE_LIMIT,
   });
   const messages = recentMessages.reverse().map(toClientMessage);
+  const awaitingReply = !lead.humanHandoff && recentMessages.at(-1)?.direction === "INBOUND";
   const notice = searchParams.notice ? NOTICES[searchParams.notice] : undefined;
 
   const displayName = lead.name ?? lead.profileName ?? lead.phone;
@@ -85,6 +89,14 @@ export default async function LeadDetailPage({
         )}
 
         <LiveConversation leadId={lead.id} initialMessages={messages} />
+        {awaitingReply && (
+          <form action={`/api/admin/leads/${lead.id}/reply-now`} method="POST" className="mt-2 flex items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <span>O cliente está aguardando resposta.</span>
+            <button type="submit" className="shrink-0 rounded-md bg-amber-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-700">
+              IA responder agora
+            </button>
+          </form>
+        )}
 
         <form action={`/api/admin/leads/${lead.id}/send`} method="POST" className="mt-3 flex gap-2">
           <input
