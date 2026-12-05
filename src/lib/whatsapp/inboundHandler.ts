@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db/prisma";
 import { logEvent } from "@/lib/logger";
 import { mapInboundMessage } from "./inboundMapper";
-import { markMessageAsRead, sendTextMessage, whatsappProvider } from "./client";
+import { markMessageAsRead, whatsappProvider } from "./client";
+import { sendAndRecordReply } from "./sendReply";
 import { earliestPriorConversation } from "./priorHistory";
 import { applyHumanHandoff, findOrCreateLeadByPhone, touchLeadInbound, touchLeadOutbound } from "@/lib/leads/leadService";
 import { recordMessage } from "@/lib/conversation/messageService";
@@ -120,13 +121,6 @@ export async function handleInboundMessage(message: Parameters<typeof mapInbound
     replyText = await buildUnavailableFallback(lead.id, lead.lastInboundAt === null);
   }
 
-  const sendResult = await sendTextMessage(lead.phone, replyText);
-  await recordMessage(lead.id, {
-    direction: "OUTBOUND",
-    type: "TEXT",
-    content: replyText,
-    whatsappMessageId: sendResult.whatsappMessageId ?? null,
-    status: sendResult.ok ? "SENT" : "FAILED",
-  });
+  await sendAndRecordReply(lead.id, lead.phone, replyText);
   await touchLeadOutbound(lead.id);
 }

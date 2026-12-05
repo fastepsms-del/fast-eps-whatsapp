@@ -3,7 +3,8 @@ import { prisma } from "@/lib/db/prisma";
 import { recordMessage } from "@/lib/conversation/messageService";
 import { isAiPaused } from "@/lib/aiSwitch";
 import { processInboundTurn, buildUnavailableFallback, TECHNICAL_FAILURE_HANDOFF_REASON } from "@/lib/ai/aiEngine";
-import { sendTemplateMessage, sendTextMessage, usesTemplates } from "@/lib/whatsapp/client";
+import { sendTemplateMessage, usesTemplates } from "@/lib/whatsapp/client";
+import { sendAndRecordReply } from "@/lib/whatsapp/sendReply";
 import { touchLeadOutbound, reactivateAutomation } from "@/lib/leads/leadService";
 import { getKnowledgeBase } from "@/lib/config/knowledgeService";
 import { logEvent } from "@/lib/logger";
@@ -109,14 +110,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       replyText = await buildUnavailableFallback(lead.id);
     }
 
-    const sendResult = await sendTextMessage(lead.phone, replyText);
-    await recordMessage(lead.id, {
-      direction: "OUTBOUND",
-      type: "TEXT",
-      content: replyText,
-      whatsappMessageId: sendResult.whatsappMessageId ?? null,
-      status: sendResult.ok ? "SENT" : "FAILED",
-    });
+    const sendResult = await sendAndRecordReply(lead.id, lead.phone, replyText);
     await touchLeadOutbound(lead.id);
 
     if (sendResult.ok) processed += 1;

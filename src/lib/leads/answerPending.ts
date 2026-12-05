@@ -1,8 +1,8 @@
 import { prisma } from "@/lib/db/prisma";
 import { isAiPaused } from "@/lib/aiSwitch";
 import { processInboundTurn, buildUnavailableFallback } from "@/lib/ai/aiEngine";
-import { recordMessage } from "@/lib/conversation/messageService";
-import { sendTextMessage, usesTemplates } from "@/lib/whatsapp/client";
+import { usesTemplates } from "@/lib/whatsapp/client";
+import { sendAndRecordReply } from "@/lib/whatsapp/sendReply";
 import { touchLeadOutbound } from "@/lib/leads/leadService";
 import { logEvent } from "@/lib/logger";
 
@@ -46,14 +46,7 @@ export async function answerPendingMessage(leadId: string): Promise<AnswerPendin
     replyText = await buildUnavailableFallback(leadId);
   }
 
-  const sendResult = await sendTextMessage(lead.phone, replyText);
-  await recordMessage(leadId, {
-    direction: "OUTBOUND",
-    type: "TEXT",
-    content: replyText,
-    whatsappMessageId: sendResult.whatsappMessageId ?? null,
-    status: sendResult.ok ? "SENT" : "FAILED",
-  });
+  const sendResult = await sendAndRecordReply(leadId, lead.phone, replyText);
   await touchLeadOutbound(leadId);
   return sendResult.ok ? "answered" : "send_failed";
 }
