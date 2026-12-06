@@ -46,6 +46,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const expected = process.env.EVOLUTION_WEBHOOK_SECRET;
   const received = request.nextUrl.searchParams.get("secret") ?? "";
   if (!expected || !safeEqual(received, expected)) {
+    await logEvent({ scope: "webhook", level: "warn", message: "Webhook do Evolution recusado: segredo ausente ou incorreto na URL" });
     return new NextResponse("Unauthorized", { status: 401 });
   }
 
@@ -58,6 +59,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const instance = process.env.EVOLUTION_INSTANCE;
   if (instance && payload.instance && payload.instance !== instance) {
+    await logEvent({ scope: "webhook", level: "warn", message: `Webhook do Evolution ignorado: instância "${payload.instance}" diferente da configurada` });
     return NextResponse.json({ received: true, ignored: "other_instance" });
   }
 
@@ -85,19 +87,39 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
 async function handleUpsert(data: EvolutionMessageData): Promise<void> {
   const key = data.key;
-  if (!key?.id) return;
+  if (!key?.id) {
+    await logEvent({ scope: "webhook", level: "warn", message: "Evolution: evento de mensagem sem id, ignorado", metadata: { messageType: data.messageType } });
+    return;
+  }
 
   const phone = phoneFromKey(key);
+  const jid = key.remoteJid ?? "";
   if (!phone) {
-    // Grupos, status e canais são ignorados de propósito; só avisa quando o JID é um @lid sem telefone.
-    if (key.remoteJid?.endsWith("@lid")) {
-      await logEvent({ scope: "webhook", level: "warn", message: "Evolution: mensagem de contato @lid sem telefone disponível, ignorada", metadata: { remoteJid: key.remoteJid } });
+    // Grupos, status e canais são ignorados de propósito; o resto (ex.: @lid sem telefone) fica registrado.
+    if (jid.endsWith("@lid")) {
+      await logEvent({ scope: "webhook", level: "warn", message: "Evolution: mensagem de contato @lid sem telefone disponível, ignorada", metadata: { remoteJid: jid, fromMe: key.fromMe === true } });
+    } else if (!jid.endsWith("@g.us") && !jid.endsWith("@broadcast") && !jid.endsWith("@newsletter")) {
+      await logEvent({ scope: "webhook", level: "warn", message: "Evolution: mensagem sem telefone identificável, ignorada", metadata: { remoteJid: jid } });
     }
     return;
   }
 
-  const inbound = toInboundMessage(data, phone);
-  if (!inbound) return;
+  await logEvent({
+    scope: "webhook",
+    level: "info",
+    message: `Evolution: ${key.fromMe ? "mensagem enviada pelo celular" : "mensagem recebida"} (tipo ${data.messageType ?? "?"}) de final ${phone.slice(-4)}`,
+  });
+
+  let inbound = toInboundMessage(data, phone);
+  if (!inbound) {
+    // Reações, protocolo, edições e afins não são mensagens do cliente. Qualquer outro tipo desconhecido do
+    // cliente é registrado como "não suportado" para pelo menos aparecer no painel.
+    const ignorable = /reaction|protocol|senderkey|messagecontext|pollupdate|edited|keepinchat|stub/i.test(`${data.messageType ?? ""} ${Object.keys(data.message ?? {}).join(" ")}`);
+    await logEvent({ scope: "webhook", level: "info", message: `Evolution: mensagem de tipo não tratado (${data.messageType ?? "?"})${ignorable ? ", ignorada" : ", registrada como não suportada"}` });
+    if (ignorable || key.fromMe) return;
+    inbound = { id: key.id, from: phone, timestamp: String(data.messageTimestamp ?? ""), type: "unsupported" } as unknown as ReturnType<typeof toInboundMessage>;
+    if (!inbound) return;
+  }
 
   if (!key.fromMe) {
     await handleInboundMessage(inbound, data.pushName);

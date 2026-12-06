@@ -49,7 +49,10 @@ export async function handleStatusUpdate(status: StatusUpdate): Promise<void> {
 export async function handleInboundMessage(message: Parameters<typeof mapInboundMessage>[0], profileName?: string): Promise<void> {
   // Idempotência: o provedor pode reenviar o mesmo evento de webhook.
   const alreadyProcessed = await prisma.message.findUnique({ where: { whatsappMessageId: message.id } });
-  if (alreadyProcessed) return;
+  if (alreadyProcessed) {
+    await logEvent({ scope: "webhook", level: "info", message: "Mensagem duplicada (já registrada), ignorada", metadata: { messageId: message.id } });
+    return;
+  }
 
   // Precisa ser lido antes de criar o lead: na primeira vez grava "agora" como marco.
   const onlyNewSince = await getNewLeadsOnlySince();
