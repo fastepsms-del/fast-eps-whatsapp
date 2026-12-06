@@ -46,14 +46,26 @@ describe("buildChatHistory", () => {
     expect(chat[0]).toEqual({ role: "user", parts: [{ text: "oi\ntudo bem?" }] });
   });
 
-  it("remove mensagens iniciais do assistente para começar com 'user'", () => {
+  it("remove mensagens iniciais automáticas do assistente para começar com 'user'", () => {
     const messages = [
-      fakeMessage({ id: "1", direction: "OUTBOUND", content: "mensagem de sistema perdida" }),
+      fakeMessage({ id: "1", direction: "OUTBOUND", content: "mensagem de sistema perdida", isAutomated: true }),
       fakeMessage({ id: "2", direction: "INBOUND", content: "oi" }),
     ];
     const chat = buildChatHistory(messages);
     expect(chat[0]?.role).toBe("user");
     expect(chat).toHaveLength(1);
+  });
+
+  it("mantém como contexto a mensagem manual com que a equipe abriu a conversa", () => {
+    const messages = [
+      fakeMessage({ id: "1", direction: "OUTBOUND", content: "Olá! Aqui é da Fast EPS, vi seu pedido de orçamento.", isAutomated: false }),
+      fakeMessage({ id: "2", direction: "INBOUND", content: "olá, quero fazer meu orçamento" }),
+    ];
+    const chat = buildChatHistory(messages);
+    expect(chat[0]?.role).toBe("user");
+    const first = chat[0]?.parts?.[0];
+    expect(first && "text" in first ? first.text : "").toContain("Olá! Aqui é da Fast EPS");
+    expect(chat.at(-1)?.role).toBe("user");
   });
 
   it("substitui o conteúdo da mensagem indicada por partes ricas (ex: imagem)", () => {

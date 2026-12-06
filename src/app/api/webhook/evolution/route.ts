@@ -134,7 +134,10 @@ async function handleUpsert(data: EvolutionMessageData): Promise<void> {
     isAutomated: false,
   });
   await touchLeadOutbound(lead.id);
-  if (!lead.humanHandoff) {
+  // Se o cliente ainda nunca escreveu, a equipe só abriu a conversa (ex.: primeira mensagem enviada pelo celular).
+  // Isso não é atendimento humano em andamento: quando o cliente responder, a IA continua a partir daí.
+  const teamOpenedConversation = lead.lastInboundAt === null;
+  if (!lead.humanHandoff && !teamOpenedConversation) {
     await applyHumanHandoff(lead.id, { category: "OUTRO", reason: PHONE_HANDOFF_REASON });
   }
 }

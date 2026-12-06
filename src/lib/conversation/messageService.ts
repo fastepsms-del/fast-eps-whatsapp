@@ -86,6 +86,21 @@ export function buildChatHistory(
         chat.shift();
   }
 
+  // Se a equipe abriu a conversa (mensagem manual antes de o cliente escrever), a IA precisa saber o que
+  // foi enviado para responder ao cliente com contexto. Mensagens automáticas do WhatsApp ficam de fora.
+  const openingTexts: string[] = [];
+  for (const msg of messages) {
+        if (msg.direction === "INBOUND") break;
+        if (!msg.isAutomated && msg.content) openingTexts.push(msg.content);
+  }
+  if (openingTexts.length > 0 && chat.length > 0) {
+        const opening = openingTexts.join("\n").slice(0, 1500);
+        chat.unshift({
+              role: "user",
+              parts: [{ text: `[CONTEXTO: a equipe da Fast EPS iniciou esta conversa enviando a mensagem abaixo. O cliente ainda não tinha escrito e agora está respondendo a ela. Continue a conversa a partir disso.]\n${opening}` }],
+        });
+  }
+
   return chat;
 }
 
