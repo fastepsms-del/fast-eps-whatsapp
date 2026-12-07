@@ -82,7 +82,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       // WhatsApp fica aqui, mesmo que o Evolution se perca). Não aciona IA nem atendimento humano.
       const records = extractHistoryRecords(payload.data);
       const saved = await saveHistoryBatch(records);
-      await logEvent({ scope: "webhook", level: "info", message: `Histórico do WhatsApp recebido: ${saved.messages} mensagens novas em ${saved.conversations} conversas (${saved.newLeads} contatos novos)` });
+      // Diagnóstico do formato recebido: quantas mensagens vieram e de que tipo de contato (telefone, @lid, grupo).
+      const kinds: Record<string, number> = {};
+      for (const record of records) {
+        const jid = record.key?.remoteJid ?? "";
+        const kind = jid.endsWith("@g.us") ? "grupo" : jid.endsWith("@lid") ? (record.key?.remoteJidAlt ? "lid com telefone" : "lid sem telefone") : jid.endsWith("@s.whatsapp.net") ? "telefone" : "outro";
+        kinds[kind] = (kinds[kind] ?? 0) + 1;
+      }
+      const data = payload.data as Record<string, unknown> | unknown[] | null;
+      await logEvent({
+        scope: "webhook",
+        level: "info",
+        message: `Histórico do WhatsApp recebido: ${saved.messages} mensagens novas em ${saved.conversations} conversas (${saved.newLeads} contatos novos)`,
+        metadata: { recebidas: records.length, porTipo: kinds, formato: Array.isArray(data) ? "array" : data ? Object.keys(data).slice(0, 8) : null },
+      });
     } else if (event === "connection.update") {
       await logEvent({ scope: "whatsapp", level: "info", message: `Evolution: conexão atualizada`, metadata: { data: payload.data } });
     }

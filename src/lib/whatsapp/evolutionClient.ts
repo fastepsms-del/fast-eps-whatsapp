@@ -20,6 +20,8 @@ export function evolutionConfig(): EvolutionConfig {
 export async function evolutionFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const { baseUrl, apiKey } = evolutionConfig();
   return fetch(`${baseUrl}${path}`, {
+    // Sem isso, um Evolution lento deixa a chamada pendurada até o limite de 60s da função.
+    signal: init.signal ?? AbortSignal.timeout(25_000),
     ...init,
     headers: { apikey: apiKey, "Content-Type": "application/json", ...(init.headers ?? {}) },
   });
