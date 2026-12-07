@@ -154,7 +154,7 @@ export async function evolutionFindRecentMessages(page: number, pageSize: number
     const response = await evolutionFetch(instancePath("/chat/findMessages"), {
       method: "POST",
       body: JSON.stringify({ where, page, offset: pageSize }),
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(50_000), // o máximo que a função do Vercel (60s) deixa
     });
     if (!response.ok) throw new Error(`findMessages HTTP ${response.status}`);
     return extractRecords(await response.json().catch(() => null));

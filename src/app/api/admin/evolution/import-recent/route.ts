@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const PAGE_SIZE = 40; // páginas pequenas: o Evolution é lento para devolver blocos grandes
+const PAGE_SIZE = 25; // páginas pequenas: o Evolution é lento para devolver blocos grandes
 
 /**
  * Importa as mensagens recentes (últimos HISTORY_DAYS dias) direto do Evolution, uma página por chamada, sem

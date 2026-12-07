@@ -135,9 +135,20 @@ export default function WhatsAppEvolutionPage() {
       let fetched = 0;
       let conversations = 0;
       for (let guard = 0; guard < 200; guard += 1) {
-        const json = await post("/api/admin/evolution/import-recent", { page });
-        if (!json.ok) {
-          setImportLog(`Erro na página ${page}: ${json.error ?? "falha"}. ${messages} mensagens já importadas. Clique de novo para tentar outra vez.`);
+        // O Evolution pode demorar (ou o banco dele estar "acordando"): tenta a mesma página até 4 vezes antes de desistir.
+        let json: any = null;
+        for (let attempt = 1; attempt <= 4; attempt += 1) {
+          setImportLog(`Página ${page}${attempt > 1 ? ` (tentativa ${attempt} de 4, o Evolution está lento)` : ""}: ${messages} mensagens importadas até agora...`);
+          try {
+            json = await post("/api/admin/evolution/import-recent", { page });
+          } catch (error) {
+            json = { ok: false, error: String(error) };
+          }
+          if (json.ok) break;
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+        }
+        if (!json?.ok) {
+          setImportLog(`Erro na página ${page} depois de 4 tentativas: ${json?.error ?? "falha"}. ${messages} mensagens já importadas; clique de novo para continuar.`);
           return;
         }
         fetched += json.fetched;
