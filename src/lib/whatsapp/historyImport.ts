@@ -61,7 +61,7 @@ type HistoryRow = {
 };
 
 // Só interessa o que é recente: por padrão, as mensagens dos últimos 3 dias (HISTORY_DAYS muda isso).
-const HISTORY_DAYS = Number(process.env.HISTORY_DAYS) > 0 ? Number(process.env.HISTORY_DAYS) : 3;
+export const HISTORY_DAYS = Number(process.env.HISTORY_DAYS) > 0 ? Number(process.env.HISTORY_DAYS) : 3;
 
 function toHistoryRows(phone: string, records: EvolutionMessageData[]): HistoryRow[] {
   const rows: HistoryRow[] = [];

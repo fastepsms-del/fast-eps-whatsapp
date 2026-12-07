@@ -128,28 +128,30 @@ export default function WhatsAppEvolutionPage() {
   function importHistory() {
     run("import", async () => {
       setImportLog("Importando...");
-      let offset = 0;
+      // Importa as mensagens recentes (últimos 3 dias) página por página, da mais nova para a mais antiga.
+      let page = 1;
       let messages = 0;
       let leads = 0;
-      const reasons: Record<string, number> = {};
-      for (let guard = 0; guard < 2000; guard += 1) {
-        const json = await post("/api/admin/evolution/import-history", { offset });
+      let fetched = 0;
+      let conversations = 0;
+      for (let guard = 0; guard < 200; guard += 1) {
+        const json = await post("/api/admin/evolution/import-recent", { page });
         if (!json.ok) {
-          setImportLog(`Erro: ${json.error ?? "falha"}. Se o erro for 404/500 em findChats, o Evolution não está guardando conversas.`);
+          setImportLog(`Erro na página ${page}: ${json.error ?? "falha"}. ${messages} mensagens já importadas. Clique de novo para tentar outra vez.`);
           return;
         }
-        if (json.total === 0) {
-          setImportLog("O Evolution não tem nenhuma conversa guardada. Ele precisa de DATABASE_SAVE_DATA_CHATS=true (e DATABASE_SAVE_DATA_HISTORIC=true) no servidor e de um novo pareamento.");
-          return;
-        }
+        fetched += json.fetched;
         messages += json.messages;
         leads += json.newLeads;
-        for (const [reason, count] of Object.entries(json.reasons ?? {})) reasons[reason] = (reasons[reason] ?? 0) + Number(count);
-        offset = json.next;
-        setImportLog(`Conversa ${Math.min(offset, json.total)} de ${json.total}: ${messages} mensagens, ${leads} contatos novos...`);
+        conversations += json.conversations;
+        page = json.next;
+        setImportLog(`Página ${json.page}: ${fetched} mensagens lidas, ${messages} novas no painel, ${leads} contatos novos...`);
         if (json.done) {
-          const skippedText = Object.entries(reasons).map(([reason, count]) => `${count}× ${reason}`).join("; ");
-          setImportLog(`Pronto: ${json.total} conversas no Evolution, ${messages} mensagens importadas, ${leads} contatos novos no painel.${skippedText ? ` Ignoradas: ${skippedText}.` : ""}`);
+          setImportLog(
+            fetched === 0
+              ? "O Evolution não devolveu nenhuma mensagem. Ele ainda não guardou o histórico: confira as variáveis DATABASE_SAVE_* no servidor e refaça o pareamento."
+              : `Pronto: ${fetched} mensagens lidas, ${messages} novas no painel e ${leads} contatos novos. Se o número de contatos for baixo, veja /admin/logs.`,
+          );
           return;
         }
       }

@@ -143,3 +143,25 @@ export async function evolutionFindMessages(remoteJid: string, page: number, pag
   if (!response.ok) throw new Error(`findMessages HTTP ${response.status}`);
   return extractRecords(await response.json().catch(() => null));
 }
+
+/**
+ * Uma página das mensagens mais recentes de TODAS as conversas (sem listar conversas antes, que é a consulta
+ * pesada que estourava o tempo). Tenta filtrar por data no próprio Evolution e, se ele recusar o filtro, pede sem
+ * filtro e o chamador descarta as antigas.
+ */
+export async function evolutionFindRecentMessages(page: number, pageSize: number, sinceIso: string): Promise<any[]> {
+  const attempt = async (where: unknown) => {
+    const response = await evolutionFetch(instancePath("/chat/findMessages"), {
+      method: "POST",
+      body: JSON.stringify({ where, page, offset: pageSize }),
+      signal: AbortSignal.timeout(45_000),
+    });
+    if (!response.ok) throw new Error(`findMessages HTTP ${response.status}`);
+    return extractRecords(await response.json().catch(() => null));
+  };
+  try {
+    return await attempt({ messageTimestamp: { gte: sinceIso } });
+  } catch {
+    return attempt({});
+  }
+}
