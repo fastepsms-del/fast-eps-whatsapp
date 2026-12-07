@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface StatusResponse {
   configured: boolean;
@@ -17,10 +17,20 @@ export default function WhatsAppEvolutionPage() {
   const [setupResult, setSetupResult] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
 
-  const refresh = useCallback(async () => {
+  const qrAt = useRef(0);
+  const [pairingNumber, setPairingNumber] = useState("");
+
+  const refresh = useCallback(async (number?: string) => {
     try {
-      const response = await fetch("/api/admin/evolution/status", { cache: "no-store" });
-      setStatus(await response.json());
+      // Com um QR/código recém-gerado na tela, só confere o estado: pedir outro QR a cada 8s o invalidaria.
+      const fresh = !number && Date.now() - qrAt.current < 55_000;
+      const params = new URLSearchParams();
+      if (fresh) params.set("peek", "1");
+      if (number) params.set("number", number);
+      const response = await fetch(`/api/admin/evolution/status?${params.toString()}`, { cache: "no-store" });
+      const json: StatusResponse = await response.json();
+      if (json.qr?.base64 || json.qr?.pairingCode) qrAt.current = Date.now();
+      setStatus((previous) => (fresh && !json.qr && !json.connected ? { ...json, qr: previous?.qr } : json));
     } catch (error) {
       setStatus({ configured: false, error: String(error) });
     }
@@ -28,7 +38,7 @@ export default function WhatsAppEvolutionPage() {
 
   useEffect(() => {
     refresh();
-    const timer = setInterval(refresh, 8000);
+    const timer = setInterval(() => refresh(), 8000);
     return () => clearInterval(timer);
   }, [refresh]);
 
@@ -158,6 +168,34 @@ export default function WhatsAppEvolutionPage() {
         {resetting ? "Reiniciando..." : "Desconectar e gerar novo QR"}
       </button>
       {importLog && <p className="mt-2 text-sm text-slate-600">{importLog}</p>}
+
+      {status?.configured && !status.connected && (
+        <div className="mt-4 rounded-lg border border-slate-200 bg-white p-4 text-sm">
+          <p className="mb-2 font-medium text-slate-700">Sem QR? Conecte com um código</p>
+          <p className="mb-2 text-slate-500">
+            Digite o número do WhatsApp Business (com 55 e DDD), gere o código e, no celular, escolha &quot;Conectar com número de telefone&quot; em
+            Aparelhos conectados.
+          </p>
+          <div className="flex gap-2">
+            <input
+              value={pairingNumber}
+              onChange={(event) => setPairingNumber(event.target.value)}
+              placeholder="55 67 9XXXX-XXXX"
+              className="select flex-1"
+            />
+            <button
+              onClick={() => refresh(pairingNumber)}
+              disabled={pairingNumber.replace(/\D/g, "").length < 12}
+              className="rounded-md bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-900 disabled:opacity-50"
+            >
+              Gerar código
+            </button>
+          </div>
+          {status.qr?.pairingCode && (
+            <p className="mt-3 text-center font-mono text-3xl font-semibold tracking-widest text-slate-800">{status.qr.pairingCode}</p>
+          )}
+        </div>
+      )}
 
       {setupResult != null && (
         <pre className="mt-4 max-h-[50vh] overflow-auto rounded-md bg-slate-900 p-3 text-xs text-slate-100">
