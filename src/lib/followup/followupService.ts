@@ -103,7 +103,9 @@ async function sendFollowUpToLead(
       }
       followUpText = generated;
     } catch (error) {
-      await logEvent({ scope: "cron", level: "warn", message: `IA não gerou follow-up para ${lead.id}, usando texto padrão: ${String(error)}` });
+      // IA indisponível (ex.: Gemini sobrecarregado): NÃO manda texto genérico no lugar. Tenta de novo na próxima rodada.
+      await logEvent({ scope: "cron", level: "warn", message: `IA não gerou follow-up para ${lead.id}, adiado para a próxima rodada: ${String(error)}` });
+      return false;
     }
   }
 

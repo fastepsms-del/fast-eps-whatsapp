@@ -122,7 +122,12 @@ export default function WhatsAppEvolutionPage() {
               <img src={status.qr.base64} alt="QR code do WhatsApp" className="h-64 w-64" />
             </div>
           ) : (
-            <p className="text-slate-600">Aguardando o QR code do Evolution...</p>
+            <div>
+              <p className="text-slate-600">Aguardando o QR code do Evolution...</p>
+              <pre className="mt-2 max-h-40 overflow-auto rounded bg-slate-100 p-2 text-xs text-slate-600">
+                {JSON.stringify({ state: status.state, qr: status.qr }, null, 2).slice(0, 1500)}
+              </pre>
+            </div>
           )}
           {status.error && <p className="mt-2 text-red-600">{status.error}</p>}
         </div>
