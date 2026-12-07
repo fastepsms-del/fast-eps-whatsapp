@@ -24,14 +24,20 @@ export async function POST(): Promise<NextResponse> {
     await new Promise((resolve) => setTimeout(resolve, 3000));
     results.state = await call(instancePath("/instance/connectionState"), "GET");
     // Pede o QR já aqui; o Evolution às vezes devolve count 0 nos primeiros segundos, então tenta de novo.
+    // O QR volta na própria resposta para a página mostrá-lo na hora, sem depender de nova consulta.
+    let qr: { base64?: string; pairingCode?: string | null } | null = null;
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const connect = await call(instancePath("/instance/connect"), "GET");
-      const hasQr = Boolean((connect.body as { base64?: string } | null)?.base64);
+      const body = connect.body as { base64?: string; pairingCode?: string | null } | null;
+      const hasQr = Boolean(body?.base64);
       results.connect = { attempt: attempt + 1, status: connect.status, hasQr, body: hasQr ? "(QR gerado)" : connect.body };
-      if (hasQr) break;
+      if (hasQr) {
+        qr = { base64: body?.base64, pairingCode: body?.pairingCode ?? null };
+        break;
+      }
       await new Promise((resolve) => setTimeout(resolve, 3000));
     }
-    return NextResponse.json({ ok: true, results });
+    return NextResponse.json({ ok: true, results, qr });
   } catch (error) {
     return NextResponse.json({ ok: false, error: String(error), results }, { status: 502 });
   }

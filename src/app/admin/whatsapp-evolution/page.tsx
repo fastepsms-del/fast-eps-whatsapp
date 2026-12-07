@@ -86,8 +86,15 @@ export default function WhatsAppEvolutionPage() {
     setResetting(true);
     try {
       const response = await fetch("/api/admin/evolution/reset", { method: "POST" });
-      setSetupResult(await response.json());
-      await refresh();
+      const json = await response.json();
+      setSetupResult(json);
+      if (json.qr?.base64) {
+        // Mostra o QR devolvido pelo botão e não pede outro por ~55s (cada pedido invalida o anterior).
+        qrAt.current = Date.now();
+        setStatus((previous) => ({ ...(previous ?? { configured: true }), configured: true, connected: false, instanceFound: true, qr: json.qr }));
+      } else {
+        await refresh();
+      }
     } finally {
       setResetting(false);
     }
@@ -129,7 +136,8 @@ export default function WhatsAppEvolutionPage() {
                 No celular: WhatsApp Business → Configurações → Aparelhos conectados → Conectar um aparelho, e leia o QR code.
               </p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={status.qr.base64} alt="QR code do WhatsApp" className="h-64 w-64" />
+              <img src={status.qr.base64} alt="QR code do WhatsApp" className="h-72 w-72" />
+              <p className="mt-2 text-xs text-slate-500">O QR vale por cerca de 1 minuto. Se expirar, clique em &quot;Desconectar e gerar novo QR&quot; de novo.</p>
             </div>
           ) : (
             <div>
