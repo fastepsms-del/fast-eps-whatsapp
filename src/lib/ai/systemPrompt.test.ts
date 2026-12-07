@@ -126,3 +126,17 @@ describe("pagamento, prazo e perfil", () => {
     expect(prompt).toMatch(/outros\s+orçamentos/);
   });
 });
+
+describe("conversa já atendida pela equipe", () => {
+  const prompt = buildSystemPrompt({ knowledgeBase: DEFAULT_KNOWLEDGE_BASE, lead: fakeLead() });
+
+  it("manda a IA responder normalmente, sem transferir só porque um humano falou antes", () => {
+    expect(prompt).toContain("RESPONDA NORMALMENTE");
+    expect(prompt).not.toContain("Atendente humano já está respondendo esta conversa");
+  });
+
+  it("sabe responder de que cidade somos", () => {
+    expect(prompt).toContain("Campo Grande");
+    expect(prompt).toContain("Vanderlei Pavão, 275");
+  });
+});
