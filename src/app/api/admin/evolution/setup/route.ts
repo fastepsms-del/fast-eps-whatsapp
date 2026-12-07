@@ -40,21 +40,31 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     });
   }
 
-  const events = ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "CONNECTION_UPDATE", "MESSAGES_SET"];
-  let webhook = await call(instancePath("/webhook/set"), {
-    webhook: { enabled: true, url: webhookUrl, webhookByEvents: false, webhookBase64: false, events },
-  });
-  if (!webhook.ok) {
-    // Versões mais antigas do Evolution esperam o corpo sem o objeto "webhook".
-    webhook = await call(instancePath("/webhook/set"), {
-      enabled: true,
-      url: webhookUrl,
-      webhookByEvents: false,
-      webhookBase64: false,
-      events,
-    });
+  // Tenta primeiro com o evento de histórico (MESSAGES_SET) e, se o Evolution recusar, só com os essenciais,
+  // para o webhook nunca ficar sem configuração. Cada tentativa fica registrada em "attempts".
+  const baseEvents = ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "CONNECTION_UPDATE"];
+  const withHistory = [...baseEvents, "MESSAGES_SET"];
+  const attempts: Array<{ events: string[]; shape: string; ok: boolean; status: number; error?: unknown }> = [];
+  let webhook: { ok: boolean; status: number; body: unknown } | null = null;
+  let historyEvent = false;
+
+  for (const events of [withHistory, baseEvents]) {
+    for (const shape of ["nested", "flat"] as const) {
+      const inner = { enabled: true, url: webhookUrl, webhookByEvents: false, webhookBase64: false, events };
+      const attempt = await call(instancePath("/webhook/set"), shape === "nested" ? { webhook: inner } : inner);
+      const errorBody = attempt.ok ? undefined : (attempt.body as { response?: { message?: unknown }; message?: unknown } | null);
+      attempts.push({ events, shape, ok: attempt.ok, status: attempt.status, error: errorBody?.response?.message ?? errorBody?.message });
+      if (attempt.ok) {
+        webhook = attempt;
+        historyEvent = events === withHistory;
+        break;
+      }
+    }
+    if (webhook) break;
   }
-  results.webhook = webhook;
+  results.webhook = webhook ?? { ok: false, attempts };
+  results.attempts = attempts;
+  results.historyEvent = historyEvent;
 
   results.settings = await call(instancePath("/settings/set"), {
     rejectCall: false,
@@ -65,5 +75,5 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     syncFullHistory: true,
   });
 
-  return NextResponse.json({ ok: true, webhookUrlConfigured: webhookUrl.replace(secret, "***"), results });
+  return NextResponse.json({ ok: Boolean(webhook), historyEvent, webhookUrlConfigured: webhookUrl.replace(secret, "***"), results });
 }

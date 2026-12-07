@@ -239,7 +239,15 @@ export default function WhatsAppEvolutionPage() {
               setDetails(json);
               busy.current = false;
               await refresh();
-              setMessage({ tone: json.ok ? "ok" : "error", text: json.ok ? "Evolution preparado (webhook e opções conferidos)." : "Não foi possível preparar o Evolution. Veja os detalhes." });
+              const firstError = (json.results?.attempts ?? []).find((a: any) => a.error)?.error;
+              setMessage({
+                tone: json.ok && json.historyEvent ? "ok" : "error",
+                text: !json.ok
+                  ? `Não foi possível cadastrar o webhook no Evolution${firstError ? `: ${JSON.stringify(firstError)}` : ""}. Veja os detalhes.`
+                  : json.historyEvent
+                    ? "Evolution preparado (webhook e histórico automático ligados)."
+                    : `Webhook cadastrado, mas o Evolution recusou o evento de histórico${firstError ? `: ${JSON.stringify(firstError)}` : ""}. As mensagens novas funcionam; o histórico precisa do importador.`,
+              });
             })}
             disabled={working !== null || !status?.configured || serverDown}
             className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
