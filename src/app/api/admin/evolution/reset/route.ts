@@ -20,7 +20,7 @@ export async function POST(): Promise<NextResponse> {
   try {
     results.logout = await call(instancePath("/instance/logout"), "DELETE");
     await new Promise((resolve) => setTimeout(resolve, 2000));
-    results.restart = await call(instancePath("/instance/restart"), "PUT");
+    results.restart = await call(instancePath("/instance/restart"), "POST");
     await new Promise((resolve) => setTimeout(resolve, 3000));
     results.state = await call(instancePath("/instance/connectionState"), "GET");
     // Pede o QR já aqui; o Evolution às vezes devolve count 0 nos primeiros segundos, então tenta de novo.
