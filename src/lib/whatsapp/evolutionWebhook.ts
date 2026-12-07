@@ -18,6 +18,13 @@ export interface EvolutionMessageData {
   messageTimestamp?: number | string;
 }
 
+/** Extrai a lista de mensagens de um evento de histórico (messages.set), que varia de formato entre versões. */
+export function extractHistoryRecords(data: unknown): EvolutionMessageData[] {
+  const d = data as any;
+  const list = Array.isArray(d) ? d : Array.isArray(d?.messages) ? d.messages : Array.isArray(d?.records) ? d.records : [];
+  return list.filter((item: any) => item && item.key) as EvolutionMessageData[];
+}
+
 /** Normaliza "MESSAGES_UPSERT" / "messages.upsert" para "messages.upsert". */
 export function normalizeEvent(event: unknown): string {
   return String(event ?? "").toLowerCase().replace(/_/g, ".");

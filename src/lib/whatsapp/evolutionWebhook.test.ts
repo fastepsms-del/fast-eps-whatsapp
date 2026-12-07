@@ -75,3 +75,16 @@ describe("mapEvolutionStatus", () => {
     expect(mapEvolutionStatus("QUALQUER")).toBeNull();
   });
 });
+
+import { extractHistoryRecords } from "./evolutionWebhook";
+
+describe("extractHistoryRecords", () => {
+  const msg = { key: { id: "A", remoteJid: "5567999990000@s.whatsapp.net" }, messageTimestamp: 1 };
+
+  it("aceita array puro, { messages } e { records }, ignorando itens sem key", () => {
+    expect(extractHistoryRecords([msg, { foo: 1 }])).toHaveLength(1);
+    expect(extractHistoryRecords({ messages: [msg, msg] })).toHaveLength(2);
+    expect(extractHistoryRecords({ records: [msg] })).toHaveLength(1);
+    expect(extractHistoryRecords(null)).toHaveLength(0);
+  });
+});

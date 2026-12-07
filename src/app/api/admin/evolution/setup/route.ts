@@ -40,7 +40,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     });
   }
 
-  const events = ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "CONNECTION_UPDATE"];
+  const events = ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "CONNECTION_UPDATE", "MESSAGES_SET"];
   let webhook = await call(instancePath("/webhook/set"), {
     webhook: { enabled: true, url: webhookUrl, webhookByEvents: false, webhookBase64: false, events },
   });

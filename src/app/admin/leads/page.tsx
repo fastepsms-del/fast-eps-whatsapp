@@ -178,6 +178,17 @@ export default async function AdminLeadsListPage({ searchParams }: { searchParam
               : ""}
           </p>
         </div>
+        {isAdmin && !usesTemplates() && (
+          <form action="/api/admin/answer-pending" method="POST">
+            <button
+              type="submit"
+              className="shrink-0 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
+              title="A IA responde os clientes que ficaram sem resposta (5 por clique, os mais recentes primeiro, últimos 30 dias)"
+            >
+              IA responder pendências (5 por vez)
+            </button>
+          </form>
+        )}
         {isAdmin && usesTemplates() && (
           <form action="/api/admin/catchup" method="POST">
             <button

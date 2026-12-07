@@ -4,9 +4,11 @@ import { prisma } from "@/lib/db/prisma";
 import { logEvent } from "@/lib/logger";
 import { findOrCreateLeadByPhone, applyHumanHandoff, touchLeadOutbound } from "@/lib/leads/leadService";
 import { recordMessage } from "@/lib/conversation/messageService";
+import { saveHistoryBatch } from "@/lib/whatsapp/historyImport";
 import { handleInboundMessage, handleStatusUpdate } from "@/lib/whatsapp/inboundHandler";
 import { isAutomatedMessage } from "@/lib/whatsapp/automatedMessages";
 import {
+  extractHistoryRecords,
   describeForRecord,
   mapEvolutionStatus,
   normalizeEvent,
@@ -75,6 +77,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         const status = mapEvolutionStatus(data.status);
         if (id && status) await handleStatusUpdate({ id, status });
       }
+    } else if (event === "messages.set") {
+      // Histórico que o WhatsApp entrega ao parear o aparelho: grava direto no banco do painel (o espelho do
+      // WhatsApp fica aqui, mesmo que o Evolution se perca). Não aciona IA nem atendimento humano.
+      const records = extractHistoryRecords(payload.data);
+      const saved = await saveHistoryBatch(records);
+      await logEvent({ scope: "webhook", level: "info", message: `Histórico do WhatsApp recebido: ${saved.messages} mensagens novas em ${saved.conversations} conversas (${saved.newLeads} contatos novos)` });
     } else if (event === "connection.update") {
       await logEvent({ scope: "whatsapp", level: "info", message: `Evolution: conexão atualizada`, metadata: { data: payload.data } });
     }
