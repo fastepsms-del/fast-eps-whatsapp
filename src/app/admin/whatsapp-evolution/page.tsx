@@ -69,6 +69,20 @@ export default function WhatsAppEvolutionPage() {
     }
   }
 
+  const [resetting, setResetting] = useState(false);
+
+  async function runReset() {
+    if (!window.confirm("Isso desconecta o número do Evolution e gera um QR novo para ler no celular. Continuar?")) return;
+    setResetting(true);
+    try {
+      const response = await fetch("/api/admin/evolution/reset", { method: "POST" });
+      setSetupResult(await response.json());
+      await refresh();
+    } finally {
+      setResetting(false);
+    }
+  }
+
   async function runSetup() {
     setLoading(true);
     try {
@@ -129,6 +143,14 @@ export default function WhatsAppEvolutionPage() {
         title="Traz as conversas antigas do celular para o painel (a IA não responde nelas)"
       >
         {importing ? "Importando..." : "Importar histórico do celular"}
+      </button>
+      <button
+        onClick={runReset}
+        disabled={resetting || !status?.configured}
+        className="ml-2 rounded-md border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+        title="Use quando o painel diz 'conectado' mas o WhatsApp já foi desconectado no celular, ou as mensagens pararam de chegar"
+      >
+        {resetting ? "Reiniciando..." : "Desconectar e gerar novo QR"}
       </button>
       {importLog && <p className="mt-2 text-sm text-slate-600">{importLog}</p>}
 
