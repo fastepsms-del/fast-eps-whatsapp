@@ -60,13 +60,18 @@ type HistoryRow = {
   createdAt: Date;
 };
 
+// Só interessa o que é recente: por padrão, as mensagens dos últimos 3 dias (HISTORY_DAYS muda isso).
+const HISTORY_DAYS = Number(process.env.HISTORY_DAYS) > 0 ? Number(process.env.HISTORY_DAYS) : 3;
+
 function toHistoryRows(phone: string, records: EvolutionMessageData[]): HistoryRow[] {
   const rows: HistoryRow[] = [];
+  const oldestAllowed = Date.now() - HISTORY_DAYS * 24 * 60 * 60 * 1000;
   for (const record of records) {
     const inbound = toInboundMessage(record, phone);
     if (!inbound) continue;
     const seconds = Number(record.messageTimestamp);
     if (!Number.isFinite(seconds) || seconds <= 0) continue;
+    if (seconds * 1000 < oldestAllowed) continue;
     const described = describeForRecord(inbound);
     const media = inbound.image ?? inbound.audio ?? inbound.video ?? inbound.document ?? inbound.sticker;
     rows.push({
