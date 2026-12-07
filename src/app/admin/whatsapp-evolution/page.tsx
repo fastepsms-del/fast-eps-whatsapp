@@ -310,6 +310,14 @@ export default function WhatsAppEvolutionPage() {
         </details>
       )}
 
+      <p className="text-xs text-slate-400">
+        Problemas com o histórico? Abra o{" "}
+        <a href="/api/admin/evolution/diag" target="_blank" rel="noreferrer" className="underline">
+          diagnóstico do Evolution
+        </a>{" "}
+        e envie o resultado ao suporte (não mostra o conteúdo das mensagens).
+      </p>
+
       {details != null && (
         <details className="rounded-lg border border-slate-200 bg-white p-4 text-xs">
           <summary className="cursor-pointer text-slate-600">Detalhes técnicos (para suporte)</summary>
