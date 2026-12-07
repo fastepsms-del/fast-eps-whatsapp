@@ -131,18 +131,25 @@ export default function WhatsAppEvolutionPage() {
       let offset = 0;
       let messages = 0;
       let leads = 0;
+      const reasons: Record<string, number> = {};
       for (let guard = 0; guard < 2000; guard += 1) {
         const json = await post("/api/admin/evolution/import-history", { offset });
         if (!json.ok) {
-          setImportLog(`Erro: ${json.error ?? "falha"}`);
+          setImportLog(`Erro: ${json.error ?? "falha"}. Se o erro for 404/500 em findChats, o Evolution não está guardando conversas.`);
+          return;
+        }
+        if (json.total === 0) {
+          setImportLog("O Evolution não tem nenhuma conversa guardada. Ele precisa de DATABASE_SAVE_DATA_CHATS=true (e DATABASE_SAVE_DATA_HISTORIC=true) no servidor e de um novo pareamento.");
           return;
         }
         messages += json.messages;
         leads += json.newLeads;
+        for (const [reason, count] of Object.entries(json.reasons ?? {})) reasons[reason] = (reasons[reason] ?? 0) + Number(count);
         offset = json.next;
         setImportLog(`Conversa ${Math.min(offset, json.total)} de ${json.total}: ${messages} mensagens, ${leads} contatos novos...`);
         if (json.done) {
-          setImportLog(`Pronto: ${messages} mensagens importadas e ${leads} contatos novos no painel.`);
+          const skippedText = Object.entries(reasons).map(([reason, count]) => `${count}× ${reason}`).join("; ");
+          setImportLog(`Pronto: ${json.total} conversas no Evolution, ${messages} mensagens importadas, ${leads} contatos novos no painel.${skippedText ? ` Ignoradas: ${skippedText}.` : ""}`);
           return;
         }
       }

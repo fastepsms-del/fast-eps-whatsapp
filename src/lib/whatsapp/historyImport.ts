@@ -22,9 +22,9 @@ export interface ImportChatResult {
  */
 export async function importChat(chat: any): Promise<ImportChatResult> {
   const remoteJid: string | undefined = chat?.remoteJid ?? chat?.id ?? chat?.jid;
-  if (!remoteJid) return { skipped: "sem jid", messages: 0, createdLead: false };
-  const phone = phoneFromKey({ remoteJid, remoteJidAlt: chat?.remoteJidAlt });
-  if (!phone) return { skipped: "grupo/canal/sem telefone", messages: 0, createdLead: false };
+  if (!remoteJid) return { skipped: "sem identificador", messages: 0, createdLead: false };
+  if (remoteJid.endsWith("@g.us")) return { skipped: "grupo", messages: 0, createdLead: false };
+  if (remoteJid.endsWith("@broadcast") || remoteJid.endsWith("@newsletter")) return { skipped: "canal/lista de transmissão", messages: 0, createdLead: false };
 
   const records: EvolutionMessageData[] = [];
   for (let page = 1; page <= MAX_PAGES_PER_CHAT; page += 1) {
@@ -33,6 +33,17 @@ export async function importChat(chat: any): Promise<ImportChatResult> {
     records.push(...pageRecords);
     if (pageRecords.length < PAGE_SIZE) break;
   }
+
+  // Contatos @lid não trazem o telefone no identificador da conversa; ele costuma vir nas próprias mensagens.
+  let phone = phoneFromKey({ remoteJid, remoteJidAlt: chat?.remoteJidAlt });
+  if (!phone) {
+    for (const record of records) {
+      phone = phoneFromKey({ remoteJid, remoteJidAlt: record.key?.remoteJidAlt });
+      if (phone) break;
+    }
+  }
+  if (!phone) return { skipped: records.length === 0 ? "conversa sem mensagens guardadas" : "contato sem telefone identificável (@lid)", messages: 0, createdLead: false };
+  if (records.length === 0) return { skipped: "conversa sem mensagens guardadas", phone, messages: 0, createdLead: false };
 
   const profileName = typeof chat?.pushName === "string" ? chat.pushName : typeof chat?.name === "string" ? chat.name : undefined;
   return { phone, ...(await persistConversation(phone, profileName, records)) };

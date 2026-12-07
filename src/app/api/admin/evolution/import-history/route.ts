@@ -18,18 +18,24 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     let messages = 0;
     let newLeads = 0;
     let skipped = 0;
+    const reasons: Record<string, number> = {};
     for (const chat of slice) {
       try {
         const r = await importChat(chat);
         messages += r.messages;
         if (r.createdLead) newLeads += 1;
-        if (r.skipped) skipped += 1;
-      } catch {
+        if (r.skipped) {
+          skipped += 1;
+          reasons[r.skipped] = (reasons[r.skipped] ?? 0) + 1;
+        }
+      } catch (error) {
         skipped += 1;
+        const reason = `erro: ${String(error).slice(0, 80)}`;
+        reasons[reason] = (reasons[reason] ?? 0) + 1;
       }
     }
     const next = offset + slice.length;
-    return NextResponse.json({ ok: true, total: chats.length, next, done: next >= chats.length, messages, newLeads, skipped });
+    return NextResponse.json({ ok: true, total: chats.length, next, done: next >= chats.length, messages, newLeads, skipped, reasons });
   } catch (error) {
     return NextResponse.json({ ok: false, error: String(error) }, { status: 502 });
   }
