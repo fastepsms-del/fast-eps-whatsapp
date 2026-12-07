@@ -72,8 +72,12 @@ export interface ContactInfoConfig {
 
 export interface BusinessHoursConfig {
   timezone: string;
-  startHour: number; // 0-23
-  endHour: number; // 0-23
+  startHour: number; // 0-24, aceita fração (7.5 = 7h30)
+  endHour: number; // 0-24, aceita fração
+  /** Se definido, aos sábados o expediente termina nesta hora (ex.: 12). */
+  saturdayEndHour?: number;
+  /** Texto do horário como a IA deve dizer ao cliente. */
+  displayText?: string;
   daysOfWeek: number[]; // 0 = domingo ... 6 = sábado
   outOfHoursNotice: string;
 }

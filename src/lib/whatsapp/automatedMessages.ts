@@ -13,6 +13,11 @@ const AUTOMATED_PATTERNS: RegExp[] = [
   /(estamos|estou)\s+(ausente|ausentes|fora\s+do\s+hor[aá]rio|indispon[ií]ve(l|is))/i,
   /no\s+momento\s+n[aã]o\s+(estamos|estou)\s+(dispon[ií]ve(l|is)|atendendo)/i,
   /mensagem\s+autom[aá]tica/i,
+  /n[aã]o\s+estamos\s+dispon[ií]ve(l|is)/i,
+  /responderemos\s+assim\s+que\s+poss[ií]vel/i,
+  /hor[aá]rio\s+de\s+atendimento\s+[eé]/i,
+  /para\s+adiantar\s+seu\s+atendimento/i,
+  /assim\s+que\s+poss[ií]vel,?\s+entraremos\s+em\s+contato/i,
 ];
 
 export function isAutomatedMessage(text: string | null | undefined): boolean {

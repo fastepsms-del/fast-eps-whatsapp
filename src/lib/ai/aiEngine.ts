@@ -4,6 +4,7 @@ import { FunctionCallingConfigMode } from "@google/genai";
 import { getGeminiClient, getGeminiModel, MAX_RESPONSE_TOKENS } from "./geminiClient";
 import { aiTools, type ClassifyMessageArgs, type RequestHumanHandoffArgs, type SetLeadStatusArgs, type UpdateLeadArgs } from "./tools";
 import { buildSystemPrompt } from "./systemPrompt";
+import { sanitizeReply } from "./sanitizeReply";
 import { getKnowledgeBase } from "@/lib/config/knowledgeService";
 import { buildChatHistory, getRecentMessages, setMessageIntent } from "@/lib/conversation/messageService";
 import { applyHumanHandoff, applyLeadStatus, applyLeadUpdate, getLeadById } from "@/lib/leads/leadService";
@@ -45,7 +46,7 @@ export async function processInboundTurn(
     let classifiedIntent: MessageIntent | null = null;
 
   const firstResponse = await client.models.generateContent({ model, contents, config });
-    let replyText = (firstResponse.text ?? "").trim();
+    let replyText = sanitizeReply(firstResponse.text ?? "");
     const functionCalls = firstResponse.functionCalls ?? [];
 
   const toolResultParts = await executeFunctionCalls(functionCalls, lead, inboundMessageId, {
@@ -65,7 +66,7 @@ export async function processInboundTurn(
                 contents: [...contents, modelTurn, { role: "user", parts: toolResultParts }],
                 config,
         });
-        replyText = (followUp.text ?? "").trim();
+        replyText = sanitizeReply(followUp.text ?? "");
   }
 
   if (!replyText) {
@@ -216,7 +217,7 @@ export async function generateFollowUpText(lead: Lead): Promise<string | null> {
     contents,
     config: { systemInstruction: systemPrompt, maxOutputTokens: MAX_RESPONSE_TOKENS },
   });
-  const text = (response.text ?? "").trim();
+  const text = sanitizeReply(response.text ?? "");
   if (!text || /^nenhum\b/i.test(text)) return null;
   return text;
 }

@@ -19,3 +19,14 @@ describe("mensagens automáticas", () => {
     expect(isAutomatedMessage(null)).toBe(false);
   });
 });
+
+describe("mensagens automáticas reais da Fast EPS", () => {
+  it("reconhece a ausência e o questionário automático", () => {
+    expect(
+      isAutomatedMessage(
+        "Agradecemos sua mensagem. Não estamos disponíveis no momento, mas responderemos assim que possível. Nosso horário de atendimento é: Segunda a Sexta: das 7:30h às 17:00h.",
+      ),
+    ).toBe(true);
+    expect(isAutomatedMessage("Para adiantar seu atendimento, por favor, nos informe: 1. Você busca Molduras em EPS ... (Esta é uma mensagem automática)")).toBe(true);
+  });
+});

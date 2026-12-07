@@ -1,3 +1,4 @@
+import { isAutomatedMessage } from "@/lib/whatsapp/automatedMessages";
 import { prisma } from "@/lib/db/prisma";
 import type { Lead, Message, MessageDirection, MessageIntent, MessageStatus, MessageType } from "@prisma/client";
 import type { Content, Part } from "@google/genai";
@@ -62,6 +63,9 @@ export function buildChatHistory(
     const chat: Content[] = [];
 
   for (const msg of messages) {
+        // Saudação/ausência automática do WhatsApp Business não é voz da IA nem da equipe: fora do histórico,
+        // senão o modelo imita o estilo de mensagem automática.
+        if (msg.direction === "OUTBOUND" && isAutomatedMessage(msg.content)) continue;
         const role = msg.direction === "INBOUND" ? "user" : "model";
 
       if (overrides && msg.id === overrides.messageId) {

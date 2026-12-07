@@ -388,13 +388,15 @@ export const DEFAULT_KNOWLEDGE_BASE: KnowledgeBase = {
   },
 
   BUSINESS_HOURS: {
-    timezone: "America/Sao_Paulo",
-    startHour: 7,
-    endHour: 18,
+    timezone: "America/Campo_Grande",
+    startHour: 7.5,
+    endHour: 17,
+    saturdayEndHour: 12,
+    displayText: "segunda a sexta, das 7h30 às 17h, e aos sábados até as 12h",
     daysOfWeek: [1, 2, 3, 4, 5, 6], // segunda a sábado
     outOfHoursNotice:
-      "Nossa equipe humana atende das 7h às 18h. Fora desse horário eu continuo te ajudando por aqui, e " +
-      "assim que possível um consultor dá continuidade.",
+      "Nossa equipe atende de segunda a sexta, das 7h30 às 17h, e aos sábados até as 12h. Fora desse " +
+      "horário eu continuo te ajudando por aqui, e assim que possível um consultor dá continuidade.",
   },
 
   FOLLOW_UP_SETTINGS: {
@@ -417,8 +419,8 @@ export const DEFAULT_KNOWLEDGE_BASE: KnowledgeBase = {
   HUMAN_HANDOFF_SETTINGS: {
     handoffMessage: "Claro! Vou encaminhar seu atendimento para nossa equipe para que possamos te atender da melhor forma.",
     outOfHoursHandoffMessage:
-      "Claro! Vou encaminhar seu atendimento para nossa equipe. Nosso horário de atendimento humano é das " +
-      "7h às 18h — assim que reabrirmos, um consultor dá continuidade ao seu atendimento.",
+      "Claro! Vou encaminhar seu atendimento para nossa equipe. Nosso horário de atendimento é de segunda a " +
+      "sexta, das 7h30 às 17h, e aos sábados até as 12h — assim que reabrirmos, um consultor dá continuidade.",
     triggersDescription: [
       "Cliente pede para falar com uma pessoa",
       "Negociação de preço/condição comercial especial",

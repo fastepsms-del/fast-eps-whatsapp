@@ -6,7 +6,7 @@ import type { KnowledgeKey } from "@/lib/config/types";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const SECTIONS: KnowledgeKey[] = ["COMPANY_INFO", "PRODUCTS", "PRICING", "DELIVERY", "INSTALLATION", "GREETING_SETTINGS"];
+const SECTIONS: KnowledgeKey[] = ["COMPANY_INFO", "PRODUCTS", "PRICING", "DELIVERY", "INSTALLATION", "GREETING_SETTINGS", "BUSINESS_HOURS", "HUMAN_HANDOFF_SETTINGS"];
 
 /**
  * Rota de uso único (só administrador): grava no banco as seções da base de conhecimento
