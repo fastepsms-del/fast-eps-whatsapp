@@ -18,6 +18,7 @@ export default function WhatsAppEvolutionPage() {
   const [loading, setLoading] = useState(false);
 
   const qrAt = useRef(0);
+  const busy = useRef(false); // durante o botão de reset, a consulta automática fica parada
   const [pairingNumber, setPairingNumber] = useState("");
 
   const refresh = useCallback(async (number?: string) => {
@@ -29,8 +30,11 @@ export default function WhatsAppEvolutionPage() {
       if (number) params.set("number", number);
       const response = await fetch(`/api/admin/evolution/status?${params.toString()}`, { cache: "no-store" });
       const json: StatusResponse = await response.json();
+      if (busy.current) return; // resposta de uma consulta que começou antes do reset: descarta
       if (json.qr?.base64 || json.qr?.pairingCode) qrAt.current = Date.now();
-      setStatus((previous) => (fresh && !json.qr && !json.connected ? { ...json, qr: previous?.qr } : json));
+      // Enquanto o QR/código está na tela (até ~55s) e ainda não conectou, uma resposta sem QR não pode apagá-lo.
+      const keepQr = Date.now() - qrAt.current < 55_000 && !json.connected && !json.qr?.base64 && !json.qr?.pairingCode;
+      setStatus((previous) => (keepQr ? { ...json, qr: previous?.qr } : json));
     } catch (error) {
       setStatus({ configured: false, error: String(error) });
     }
@@ -38,7 +42,9 @@ export default function WhatsAppEvolutionPage() {
 
   useEffect(() => {
     refresh();
-    const timer = setInterval(() => refresh(), 8000);
+    const timer = setInterval(() => {
+      if (!busy.current) refresh();
+    }, 8000);
     return () => clearInterval(timer);
   }, [refresh]);
 
@@ -84,6 +90,7 @@ export default function WhatsAppEvolutionPage() {
   async function runReset() {
     if (!window.confirm("Isso desconecta o número do Evolution e gera um QR novo para ler no celular. Continuar?")) return;
     setResetting(true);
+    busy.current = true;
     try {
       const response = await fetch("/api/admin/evolution/reset", { method: "POST" });
       const json = await response.json();
@@ -93,9 +100,11 @@ export default function WhatsAppEvolutionPage() {
         qrAt.current = Date.now();
         setStatus((previous) => ({ ...(previous ?? { configured: true }), configured: true, connected: false, instanceFound: true, qr: json.qr }));
       } else {
+        busy.current = false;
         await refresh();
       }
     } finally {
+      busy.current = false;
       setResetting(false);
     }
   }
