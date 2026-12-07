@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { evolutionFindRecentMessages } from "@/lib/whatsapp/evolutionClient";
+import { logEvent } from "@/lib/logger";
 import { HISTORY_DAYS, saveHistoryBatch } from "@/lib/whatsapp/historyImport";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 40; // páginas pequenas: o Evolution é lento para devolver blocos grandes
 
 /**
  * Importa as mensagens recentes (últimos HISTORY_DAYS dias) direto do Evolution, uma página por chamada, sem
@@ -37,6 +38,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       conversations: saved.conversations,
     });
   } catch (error) {
+    await logEvent({ scope: "admin", level: "error", message: `Importação de histórico falhou na página ${page}: ${String(error)}` });
     return NextResponse.json({ ok: false, error: String(error) }, { status: 502 });
   }
 }
