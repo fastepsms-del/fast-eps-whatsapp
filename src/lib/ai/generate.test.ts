@@ -13,3 +13,14 @@ describe("isRetryableAiError", () => {
     expect(isRetryableAiError(new Error("model not found"))).toBe(false);
   });
 });
+
+import { modelOrder } from "./generate";
+
+describe("modelOrder", () => {
+  it("usa o 3.5 flash como preferido e mantém os outros como reserva, sem repetir", () => {
+    const order = modelOrder();
+    expect(order[0]).toBe("gemini-3.5-flash");
+    expect(new Set(order).size).toBe(order.length);
+    expect(order).toContain("gemini-3.1-flash-lite");
+  });
+});

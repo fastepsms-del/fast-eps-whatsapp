@@ -1,12 +1,16 @@
 import type { GenerateContentParameters, GenerateContentResponse } from "@google/genai";
-import { getGeminiClient, getGeminiModel } from "./geminiClient";
+import { getGeminiClient } from "./geminiClient";
 import { logEvent } from "@/lib/logger";
 
-/** Modelos de reserva, usados quando o principal está sobrecarregado ou indisponível (separados por vírgula). */
-function fallbackModels(): string[] {
-  // O Google recusou o gemini-2.5-flash ("não disponível para novos usuários") e recomendou o 3.5 flash-lite.
-  const configured = process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.5-flash-lite,gemini-3.5-flash";
-  return configured.split(",").map((m) => m.trim()).filter(Boolean);
+/**
+ * Ordem dos modelos: o primeiro é o preferido e os seguintes só entram se ele estiver sobrecarregado ou indisponível.
+ * Muda pela variável GEMINI_MODEL_ORDER (separados por vírgula), sem mexer no código. O 3.5 flash escreve de forma
+ * mais natural que os modelos "lite"; o gemini-2.5-flash não está mais disponível para chaves novas.
+ */
+export function modelOrder(): string[] {
+  const configured = process.env.GEMINI_MODEL_ORDER ?? "gemini-3.5-flash,gemini-3.1-flash-lite,gemini-3.5-flash-lite";
+  const list = configured.split(",").map((m) => m.trim()).filter(Boolean);
+  return Array.from(new Set(list));
 }
 
 const RETRY_DELAYS_MS = [1500, 3500];
@@ -25,13 +29,15 @@ export function isRetryableAiError(error: unknown): boolean {
  */
 export async function generateContentResilient(params: Omit<GenerateContentParameters, "model">): Promise<GenerateContentResponse> {
   const client = getGeminiClient();
-  const models = [getGeminiModel(), ...fallbackModels().filter((m) => m !== getGeminiModel())];
+  const models = modelOrder();
   let lastError: unknown = null;
 
   for (const model of models) {
     for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
       try {
-        return await client.models.generateContent({ ...params, model });
+        const response = await client.models.generateContent({ ...params, model });
+        await logEvent({ scope: "ai", level: "info", message: `IA respondeu com o modelo ${model}${model === models[0] ? "" : " (reserva)"}` });
+        return response;
       } catch (error) {
         lastError = error;
         const retryable = isRetryableAiError(error);
