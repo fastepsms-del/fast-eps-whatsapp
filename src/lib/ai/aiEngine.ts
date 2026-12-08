@@ -182,6 +182,32 @@ export async function buildUnavailableFallback(leadId: string, isFirstContact = 
 
 
 /**
+ * Resposta pedida à mão por um atendente quando a última mensagem foi nossa (ou da equipe): a IA lê a conversa e
+ * decide sozinha se vale responder de novo a última pergunta do cliente (melhor) ou dar o próximo passo natural.
+ */
+export async function generateOnDemandReply(lead: Lead): Promise<string> {
+  const knowledgeBase = await getKnowledgeBase();
+  const systemPrompt = buildSystemPrompt({ knowledgeBase, lead });
+  const contents = buildChatHistory(await getRecentMessages(lead.id));
+  contents.push({
+    role: "user",
+    parts: [
+      {
+        text:
+          "[INSTRUÇÃO INTERNA, não é mensagem do cliente] Um atendente pediu que você escreva agora a melhor próxima mensagem para este cliente. " +
+          "Leia a conversa inteira. Se a última pergunta ou dúvida dele ficou mal respondida, sem resposta ou a equipe respondeu pouco, responda-a de " +
+          "novo, melhor e de forma completa. Se já foi bem respondida, dê o próximo passo natural da conversa (uma informação útil, um convite ou uma " +
+          "pergunta de qualificação que ainda falte). Não repita o que já foi dito, não cumprimente de novo no meio da conversa, mensagem curta (até 2 frases).",
+      },
+    ],
+  });
+  const response = await generateContentResilient({ contents, config: { systemInstruction: systemPrompt, maxOutputTokens: MAX_RESPONSE_TOKENS } });
+  const text = sanitizeReply(response.text ?? "");
+  if (!text) throw new Error("IA não retornou texto de resposta");
+  return text;
+}
+
+/**
  * Escreve um follow-up sob medida lendo a conversa inteira. Devolve null quando não vale a pena
  * insistir (cliente recusou, já fechou, assunto encerrado ou transferido para humano).
  */

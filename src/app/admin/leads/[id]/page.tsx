@@ -26,6 +26,7 @@ const NOTICES: Record<string, string> = {
   nada_pendente: "Não há mensagem do cliente aguardando resposta.",
   fora_da_janela: "Passou de 24 horas desde a última mensagem do cliente; a Meta não permite resposta livre.",
   ia_indisponivel: "A IA está indisponível agora (sobrecarga do Gemini). A mensagem continua pendente; tente de novo em alguns instantes.",
+  ia_respondeu_agora: "A IA respondeu o cliente. A mensagem aparece na conversa.",
   ia_pausada: "Atendimento reativado, mas a IA está pausada no painel, então ela ainda não respondeu.",
 };
 
@@ -81,7 +82,7 @@ export default async function LeadDetailPage({
         {notice && (
           <p
             className={`mb-2 rounded-md px-3 py-2 text-sm ${
-              searchParams.notice === "ia_respondeu" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+              searchParams.notice === "ia_respondeu" || searchParams.notice === "ia_respondeu_agora" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
             }`}
           >
             {notice}
@@ -90,14 +91,25 @@ export default async function LeadDetailPage({
         )}
 
         <LiveConversation leadId={lead.id} initialMessages={messages} />
-        {awaitingReply && (
-          <form action={`/api/admin/leads/${lead.id}/reply-now`} method="POST" className="mt-2 flex items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-            <span>O cliente está aguardando resposta.</span>
-            <button type="submit" className="shrink-0 rounded-md bg-amber-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-700">
-              IA responder agora
-            </button>
-          </form>
-        )}
+        <form
+          action={`/api/admin/leads/${lead.id}/reply-now`}
+          method="POST"
+          className={`mt-2 flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm ${
+            awaitingReply ? "border-amber-200 bg-amber-50 text-amber-800" : "border-slate-200 bg-white text-slate-600"
+          }`}
+        >
+          <span>
+            {awaitingReply
+              ? "O cliente está aguardando resposta."
+              : "A IA lê a conversa e responde de novo a última pergunta ou dá o próximo passo, conforme o contexto."}
+          </span>
+          <button
+            type="submit"
+            className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium text-white ${awaitingReply ? "bg-amber-600 hover:bg-amber-700" : "bg-slate-700 hover:bg-slate-800"}`}
+          >
+            {awaitingReply ? "IA responder agora" : "IA responder de novo"}
+          </button>
+        </form>
 
         <form action={`/api/admin/leads/${lead.id}/send`} method="POST" className="mt-3 flex gap-2">
           <input
