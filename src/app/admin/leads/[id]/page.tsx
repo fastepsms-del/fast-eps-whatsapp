@@ -25,7 +25,7 @@ const NOTICES: Record<string, string> = {
   ia_em_atendimento_humano: "Este lead está em atendimento humano. Reative o atendimento automático primeiro.",
   nada_pendente: "Não há mensagem do cliente aguardando resposta.",
   fora_da_janela: "Passou de 24 horas desde a última mensagem do cliente; a Meta não permite resposta livre.",
-  ia_indisponivel: "A IA está indisponível agora (sobrecarga do Gemini). A mensagem continua pendente; tente de novo em alguns instantes.",
+  ia_indisponivel: "A IA não conseguiu gerar a resposta agora (modelo sobrecarregado ou resposta vazia). A mensagem continua pendente; tente de novo em alguns instantes.",
   ia_respondeu_agora: "A IA respondeu o cliente. A mensagem aparece na conversa.",
   ia_pausada: "Atendimento reativado, mas a IA está pausada no painel, então ela ainda não respondeu.",
 };

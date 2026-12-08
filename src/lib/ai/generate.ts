@@ -36,6 +36,19 @@ export async function generateContentResilient(params: Omit<GenerateContentParam
     for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
       try {
         const response = await client.models.generateContent({ ...params, model });
+        // Resposta sem texto e sem chamada de ferramenta é falha deste modelo (ex.: o limite de tokens acabou no
+        // "raciocínio"): registra o motivo e tenta o próximo modelo em vez de devolver vazio.
+        if (!(response.text ?? "").trim() && !(response.functionCalls?.length)) {
+          const candidate = response.candidates?.[0];
+          await logEvent({
+            scope: "ai",
+            level: "warn",
+            message: `Gemini devolveu resposta vazia (modelo ${model}, motivo: ${candidate?.finishReason ?? "?"})`,
+            metadata: { usage: response.usageMetadata ?? null },
+          });
+          lastError = new Error(`Gemini devolveu resposta vazia (${candidate?.finishReason ?? "?"})`);
+          break;
+        }
         await logEvent({ scope: "ai", level: "info", message: `IA respondeu com o modelo ${model}${model === models[0] ? "" : " (reserva)"}` });
         return response;
       } catch (error) {

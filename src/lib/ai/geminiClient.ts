@@ -25,4 +25,5 @@ export function getGeminiModel(): string {
     return process.env.GEMINI_MODEL || "gemini-3.5-flash";
 }
 
-export const MAX_RESPONSE_TOKENS = 400;
+// Modelos com "raciocínio" gastam parte deste limite pensando; com um teto baixo sobra zero para o texto e a resposta vem vazia.
+export const MAX_RESPONSE_TOKENS = 2048;
