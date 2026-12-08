@@ -4,7 +4,8 @@ import { logEvent } from "@/lib/logger";
 
 /** Modelos de reserva, usados quando o principal está sobrecarregado ou indisponível (separados por vírgula). */
 function fallbackModels(): string[] {
-  const configured = process.env.GEMINI_FALLBACK_MODELS ?? "gemini-2.5-flash";
+  // O Google recusou o gemini-2.5-flash ("não disponível para novos usuários") e recomendou o 3.5 flash-lite.
+  const configured = process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.5-flash-lite,gemini-3.5-flash";
   return configured.split(",").map((m) => m.trim()).filter(Boolean);
 }
 
