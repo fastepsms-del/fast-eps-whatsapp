@@ -3,7 +3,7 @@ import { logEvent } from "@/lib/logger";
 import { findOrCreateLeadByPhone, touchLeadInbound, touchLeadOutbound } from "@/lib/leads/leadService";
 import { recordMessage } from "@/lib/conversation/messageService";
 import { isAiPaused } from "@/lib/aiSwitch";
-import { processInboundTurn, buildUnavailableFallback } from "@/lib/ai/aiEngine";
+import { processInboundTurn } from "@/lib/ai/aiEngine";
 
 export const runtime = "nodejs";
 
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     replyText = result.replyText;
   } catch (error) {
     await logEvent({ scope: "ai", level: "error", message: `Falha ao processar turno de IA (Zapier): ${String(error)}`, metadata: { leadId: lead.id } });
-    replyText = await buildUnavailableFallback(lead.id, lead.lastInboundAt === null);
+    return NextResponse.json({ reply: null });
   }
 
   await recordMessage(lead.id, {

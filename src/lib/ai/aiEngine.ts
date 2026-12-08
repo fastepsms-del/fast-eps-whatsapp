@@ -1,7 +1,8 @@
 import type { Lead, MessageIntent } from "@prisma/client";
 import type { Content, FunctionCall, Part } from "@google/genai";
 import { FunctionCallingConfigMode } from "@google/genai";
-import { getGeminiClient, getGeminiModel, MAX_RESPONSE_TOKENS } from "./geminiClient";
+import { MAX_RESPONSE_TOKENS } from "./geminiClient";
+import { generateContentResilient } from "./generate";
 import { aiTools, type ClassifyMessageArgs, type RequestHumanHandoffArgs, type SetLeadStatusArgs, type UpdateLeadArgs } from "./tools";
 import { buildSystemPrompt } from "./systemPrompt";
 import { sanitizeReply } from "./sanitizeReply";
@@ -33,9 +34,7 @@ export async function processInboundTurn(
   const history = await getRecentMessages(lead.id);
     const contents = buildChatHistory(history, { messageId: inboundMessageId, parts: currentMessageParts });
 
-  const client = getGeminiClient();
-    const model = getGeminiModel();
-    const config = {
+  const config = {
           systemInstruction: systemPrompt,
           tools: [{ functionDeclarations: aiTools }],
           toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.AUTO } },
@@ -45,7 +44,7 @@ export async function processInboundTurn(
   let handedOff = false;
     let classifiedIntent: MessageIntent | null = null;
 
-  const firstResponse = await client.models.generateContent({ model, contents, config });
+  const firstResponse = await generateContentResilient({ contents, config });
     let replyText = sanitizeReply(firstResponse.text ?? "");
     const functionCalls = firstResponse.functionCalls ?? [];
 
@@ -61,22 +60,18 @@ export async function processInboundTurn(
               role: "model",
               parts: functionCalls.map((call) => ({ functionCall: call })),
       };
-        const followUp = await client.models.generateContent({
-                model,
+        // Segunda chamada só para escrever o texto: sem ferramentas, para o modelo não devolver só chamadas de função de novo.
+        const followUp = await generateContentResilient({
                 contents: [...contents, modelTurn, { role: "user", parts: toolResultParts }],
-                config,
+                config: { ...config, tools: undefined, toolConfig: undefined },
         });
         replyText = sanitizeReply(followUp.text ?? "");
   }
 
   if (!replyText) {
-        replyText = knowledgeBase.GREETING_SETTINGS.fallbackErrorMessage || LAST_RESORT_FALLBACK_MESSAGE;
-        await logEvent({
-                scope: "ai",
-                level: "warn",
-                message: "IA não retornou texto de resposta; usando fallback",
-                metadata: { leadId: lead.id },
-        });
+        // Nunca manda "vou te encaminhar" no lugar de uma resposta: sem texto é falha, e quem chamou decide (ficar pendente).
+        await logEvent({ scope: "ai", level: "warn", message: "IA não retornou texto de resposta", metadata: { leadId: lead.id } });
+        throw new Error("IA não retornou texto de resposta");
   }
 
   return { replyText: replyText.trim(), handedOff, intent: classifiedIntent };
@@ -212,8 +207,7 @@ export async function generateFollowUpText(lead: Lead): Promise<string | null> {
     ],
   });
 
-  const response = await getGeminiClient().models.generateContent({
-    model: getGeminiModel(),
+  const response = await generateContentResilient({
     contents,
     config: { systemInstruction: systemPrompt, maxOutputTokens: MAX_RESPONSE_TOKENS },
   });

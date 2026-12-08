@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import { isAiPaused } from "@/lib/aiSwitch";
-import { processInboundTurn, buildUnavailableFallback } from "@/lib/ai/aiEngine";
+import { processInboundTurn } from "@/lib/ai/aiEngine";
 import { usesTemplates } from "@/lib/whatsapp/client";
 import { sendAndRecordReply } from "@/lib/whatsapp/sendReply";
 import { touchLeadOutbound } from "@/lib/leads/leadService";
@@ -8,7 +8,7 @@ import { logEvent } from "@/lib/logger";
 
 const FREE_TEXT_WINDOW_HOURS = 24;
 
-export type AnswerPendingResult = "answered" | "nothing_pending" | "ai_paused" | "handoff_active" | "outside_window" | "send_failed";
+export type AnswerPendingResult = "answered" | "nothing_pending" | "ai_paused" | "handoff_active" | "outside_window" | "send_failed" | "ai_failed";
 
 /**
  * Se a última coisa na conversa foi o cliente falando e ninguém respondeu, a IA responde agora.
@@ -43,7 +43,7 @@ export async function answerPendingMessage(leadId: string): Promise<AnswerPendin
     replyText = (await processInboundTurn(lead, last.id, [{ text }])).replyText;
   } catch (error) {
     await logEvent({ scope: "ai", level: "error", message: `Falha ao responder pendência do lead ${leadId}: ${String(error)}`, metadata: { leadId } });
-    replyText = await buildUnavailableFallback(leadId);
+    return "ai_failed";
   }
 
   const sendResult = await sendAndRecordReply(leadId, lead.phone, replyText);

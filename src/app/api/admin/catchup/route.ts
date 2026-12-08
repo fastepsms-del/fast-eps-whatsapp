@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { recordMessage } from "@/lib/conversation/messageService";
 import { isAiPaused } from "@/lib/aiSwitch";
-import { processInboundTurn, buildUnavailableFallback, TECHNICAL_FAILURE_HANDOFF_REASON } from "@/lib/ai/aiEngine";
+import { processInboundTurn, TECHNICAL_FAILURE_HANDOFF_REASON } from "@/lib/ai/aiEngine";
 import { sendTemplateMessage, usesTemplates } from "@/lib/whatsapp/client";
 import { sendAndRecordReply } from "@/lib/whatsapp/sendReply";
 import { touchLeadOutbound, reactivateAutomation } from "@/lib/leads/leadService";
@@ -107,7 +107,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         message: `Catch-up: falha ao processar lead ${lead.id}: ${String(error)}`,
         metadata: { leadId: lead.id },
       });
-      replyText = await buildUnavailableFallback(lead.id);
+      failed += 1;
+      continue;
     }
 
     const sendResult = await sendAndRecordReply(lead.id, lead.phone, replyText);

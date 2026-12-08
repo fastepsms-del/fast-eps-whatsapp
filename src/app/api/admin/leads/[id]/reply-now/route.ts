@@ -19,6 +19,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     handoff_active: "ia_em_atendimento_humano",
     nothing_pending: "nada_pendente",
     outside_window: "fora_da_janela",
+    ai_failed: "ia_indisponivel",
   };
   url.searchParams.set("notice", notice[result] ?? "falha_envio");
   return NextResponse.redirect(url, { status: 303 });

@@ -7,7 +7,7 @@ import { earliestPriorConversation } from "./priorHistory";
 import { applyHumanHandoff, findOrCreateLeadByPhone, touchLeadInbound, touchLeadOutbound } from "@/lib/leads/leadService";
 import { recordMessage } from "@/lib/conversation/messageService";
 import { getNewLeadsOnlySince, isAiOptedIn, isAiPaused } from "@/lib/aiSwitch";
-import { processInboundTurn, buildUnavailableFallback } from "@/lib/ai/aiEngine";
+import { processInboundTurn } from "@/lib/ai/aiEngine";
 
 const STALE_MESSAGE_MS = 10 * 60 * 1000;
 
@@ -120,8 +120,10 @@ export async function handleInboundMessage(message: Parameters<typeof mapInbound
     const result = await processInboundTurn(lead, inboundMessage.id, mapped.aiBlocks);
     replyText = result.replyText;
   } catch (error) {
-    await logEvent({ scope: "ai", level: "error", message: `Falha ao processar turno de IA: ${String(error)}`, metadata: { leadId: lead.id } });
-    replyText = await buildUnavailableFallback(lead.id, lead.lastInboundAt === null);
+    // IA indisponível mesmo com repetição e modelo de reserva: NÃO manda "vou te encaminhar" nem transfere o lead.
+    // A mensagem fica registrada e aparece como pendente ("IA responder agora" / "IA responder pendências").
+    await logEvent({ scope: "ai", level: "error", message: `IA indisponível, mensagem deixada pendente: ${String(error)}`, metadata: { leadId: lead.id } });
+    return;
   }
 
   await sendAndRecordReply(lead.id, lead.phone, replyText);

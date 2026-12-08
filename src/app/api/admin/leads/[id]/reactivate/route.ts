@@ -18,5 +18,6 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   if (result === "answered") url.searchParams.set("notice", "ia_respondeu");
   else if (result === "ai_paused") url.searchParams.set("notice", "ia_pausada");
   else if (result === "send_failed") url.searchParams.set("notice", "falha_envio");
+  else if (result === "ai_failed") url.searchParams.set("notice", "ia_indisponivel");
   return NextResponse.redirect(url, { status: 303 });
 }
