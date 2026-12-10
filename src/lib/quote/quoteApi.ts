@@ -66,6 +66,8 @@ export interface QuoteRequest {
   idempotencyKey?: string;
   /** Força o modo de teste nesta chamada (a rota de teste sempre usa). Senão vale a variável ORCAMENTO_MODO_TESTE=1. */
   testMode?: boolean;
+  /** Só para a rota de teste: ignora a regra de "atendimento novo" (a integração continua desligada para clientes reais). */
+  bypassEligibility?: boolean;
   /** Só para testes: recebe cada chamada à API (rota, status e resposta, sem a chave). */
   trace?: Array<{ rota: string; enviado: unknown; status: number; resposta: unknown }>;
 }
@@ -102,7 +104,7 @@ function extractErrors(json: any): Array<{ campo?: string; mensagem?: string }> 
 export async function requestQuote(request: QuoteRequest): Promise<QuoteResult> {
   const config = quoteConfig();
   if (!config) return { ok: false, kind: "erro", errors: [], message: "Integração de orçamento não configurada" };
-  if (!isLeadEligibleForQuote(request.lead, config)) {
+  if (!request.bypassEligibility && !isLeadEligibleForQuote(request.lead, config)) {
     return { ok: false, kind: "recusado", errors: [], message: "Atendimento anterior ao início da integração ou em atendimento humano" };
   }
 

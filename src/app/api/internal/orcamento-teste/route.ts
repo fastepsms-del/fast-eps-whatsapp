@@ -42,6 +42,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     observacoes: "Pedido de teste da integração do bot. Total: 45 m lineares em 3 molduras.",
     idempotencyKey: `teste-${Date.now()}`,
     testMode: true,
+    bypassEligibility: true,
     trace,
   });
   return NextResponse.json({ result, trace });
