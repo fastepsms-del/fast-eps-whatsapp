@@ -140,3 +140,14 @@ describe("conversa já atendida pela equipe", () => {
     expect(prompt).toContain("Vanderlei Pavão, 275");
   });
 });
+
+describe("orçamento automático de molduras", () => {
+  it("só aparece no prompt quando a integração está ligada", () => {
+    const off = buildSystemPrompt({ knowledgeBase: DEFAULT_KNOWLEDGE_BASE, lead: fakeLead() });
+    const on = buildSystemPrompt({ knowledgeBase: DEFAULT_KNOWLEDGE_BASE, lead: fakeLead(), quoteEnabled: true });
+    expect(off).not.toContain("solicitar_orcamento_moldura");
+    expect(on).toContain("solicitar_orcamento_moldura");
+    expect(on).toContain("no máximo 1 metro");
+    expect(on).toContain("NUNCA cite valores");
+  });
+});

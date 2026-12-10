@@ -1,0 +1,149 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { prisma } from "@/lib/db/prisma";
+import { logEvent } from "@/lib/logger";
+import type { Lead } from "@prisma/client";
+
+/**
+ * Integração com a API de orçamentos da Fast EPS (sistema interno de molduras em EPS).
+ * A IA só ENVIA os dados do pedido (cliente + medidas); o cálculo é todo do sistema, e a IA nunca recebe nem cita valores.
+ * Fica desligada enquanto ORCAMENTO_API_URL, ORCAMENTO_API_KEY e ORCAMENTO_INTEGRACAO_INICIO não estiverem configuradas.
+ */
+
+export interface QuoteConfig {
+  baseUrl: string;
+  apiKey: string;
+  startsAt: Date;
+}
+
+export function quoteConfig(): QuoteConfig | null {
+  const baseUrl = process.env.ORCAMENTO_API_URL?.replace(/\/+$/, "");
+  const apiKey = process.env.ORCAMENTO_API_KEY;
+  const startsAt = process.env.ORCAMENTO_INTEGRACAO_INICIO ? new Date(process.env.ORCAMENTO_INTEGRACAO_INICIO) : null;
+  if (!baseUrl || !apiKey || !startsAt || Number.isNaN(startsAt.getTime())) return null;
+  return { baseUrl, apiKey, startsAt };
+}
+
+/** Só atendimentos novos (criados depois do início da integração) e sem humano atendendo. */
+export function isLeadEligibleForQuote(lead: Pick<Lead, "createdAt" | "humanHandoff">, config: QuoteConfig | null = quoteConfig()): boolean {
+  return Boolean(config) && !lead.humanHandoff && lead.createdAt.getTime() >= config!.startsAt.getTime();
+}
+
+/** 556792615428 -> (67) 99261-5428 (formato do exemplo da API). Se não for um celular brasileiro, devolve os dígitos. */
+export function formatBrPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  const national = digits.startsWith("55") && digits.length >= 12 ? digits.slice(2) : digits;
+  if (national.length === 11) return `(${national.slice(0, 2)}) ${national.slice(2, 7)}-${national.slice(7)}`;
+  if (national.length === 10) return `(${national.slice(0, 2)}) ${national.slice(2, 6)}-${national.slice(6)}`;
+  return digits;
+}
+
+export interface QuoteItemInput {
+  modelo?: string;
+  largura_cm?: number;
+  altura_cm?: number;
+  metragem_linear: number;
+}
+
+/** Ponto único de mapeamento dos itens da IA para o formato da API (ajustar aqui se o contrato mudar). */
+export function toApiItem(item: QuoteItemInput): Record<string, unknown> {
+  const mapped: Record<string, unknown> = { produto: "moldura_eps", metragem_linear: Number(item.metragem_linear) };
+  if (item.modelo) mapped.modelo = String(item.modelo).trim();
+  if (item.largura_cm && item.altura_cm) {
+    mapped.largura_cm = Number(item.largura_cm);
+    mapped.altura_cm = Number(item.altura_cm);
+  }
+  return mapped;
+}
+
+export interface QuoteRequest {
+  lead: Lead;
+  nome: string;
+  cidade?: string;
+  endereco?: string;
+  itens: QuoteItemInput[];
+  observacoes?: string;
+}
+
+export type QuoteResult =
+  | { ok: true; id: string; urlPublica: string | null; status: string | null; clienteCriado: boolean | null }
+  | { ok: false; kind: "dados" | "recusado" | "erro"; errors: Array<{ campo?: string; mensagem?: string }>; message: string };
+
+async function call(config: QuoteConfig, path: string, body: unknown): Promise<{ status: number; json: any }> {
+  const response = await fetch(`${config.baseUrl}${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
+  });
+  return { status: response.status, json: await response.json().catch(() => null) };
+}
+
+function extractErrors(json: any): Array<{ campo?: string; mensagem?: string }> {
+  if (Array.isArray(json?.erros)) return json.erros;
+  if (typeof json?.erro === "string") return [{ mensagem: json.erro }];
+  if (typeof json?.message === "string") return [{ mensagem: json.message }];
+  return [];
+}
+
+/** Cadastra (ou localiza) o cliente e solicita o orçamento. Nunca lança erro: devolve o resultado para a IA decidir. */
+export async function requestQuote(request: QuoteRequest): Promise<QuoteResult> {
+  const config = quoteConfig();
+  if (!config) return { ok: false, kind: "erro", errors: [], message: "Integração de orçamento não configurada" };
+  if (!isLeadEligibleForQuote(request.lead, config)) {
+    return { ok: false, kind: "recusado", errors: [], message: "Atendimento anterior ao início da integração ou em atendimento humano" };
+  }
+
+  try {
+    const firstInbound = await prisma.message.findFirst({ where: { leadId: request.lead.id, direction: "INBOUND" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } });
+    const primeiraMensagemEm = (firstInbound?.createdAt ?? request.lead.createdAt).toISOString();
+
+    const cliente = await call(config, "/api/ia/clientes", {
+      nome: request.nome,
+      telefone: formatBrPhone(request.lead.phone),
+      cidade: request.cidade,
+      endereco: request.endereco,
+      primeira_mensagem_em: primeiraMensagemEm,
+    });
+    if (cliente.status === 422) {
+      const errors = extractErrors(cliente.json);
+      return { ok: false, kind: "dados", errors, message: "A API recusou o cadastro do cliente" };
+    }
+    const clienteId = cliente.json?.cliente_id;
+    if (cliente.status >= 300 || !clienteId) {
+      await logEvent({ scope: "whatsapp", level: "error", message: `API de orçamento: falha ao cadastrar cliente (HTTP ${cliente.status})`, metadata: { resposta: cliente.json } });
+      return { ok: false, kind: "erro", errors: extractErrors(cliente.json), message: `HTTP ${cliente.status} no cadastro do cliente` };
+    }
+
+    const itens = request.itens.map(toApiItem);
+    // Mesma chave para o mesmo pedido: se a IA repetir a chamada, a API devolve o mesmo orçamento e não duplica.
+    const idempotencyKey = `${request.lead.id}:${JSON.stringify(itens)}`.slice(0, 190);
+    const orcamento = await call(config, "/api/ia/orcamentos", {
+      chave_idempotencia: idempotencyKey,
+      cliente_id: clienteId,
+      primeira_mensagem_em: primeiraMensagemEm,
+      itens,
+      observacoes: request.observacoes,
+    });
+    if (orcamento.status === 422) {
+      const errors = extractErrors(orcamento.json);
+      await logEvent({ scope: "whatsapp", level: "warn", message: "API de orçamento recusou os dados (422)", metadata: { erros: errors } });
+      return { ok: false, kind: "dados", errors, message: "A API recusou os dados do orçamento" };
+    }
+    if (orcamento.status >= 300 || !orcamento.json?.id) {
+      await logEvent({ scope: "whatsapp", level: "error", message: `API de orçamento: falha ao criar orçamento (HTTP ${orcamento.status})`, metadata: { resposta: orcamento.json } });
+      return { ok: false, kind: "erro", errors: extractErrors(orcamento.json), message: `HTTP ${orcamento.status} ao criar o orçamento` };
+    }
+
+    await logEvent({ scope: "whatsapp", level: "info", message: `Orçamento solicitado à API: ${orcamento.json.id}`, metadata: { leadId: request.lead.id } });
+    return {
+      ok: true,
+      id: String(orcamento.json.id),
+      urlPublica: typeof orcamento.json.url_publica === "string" ? orcamento.json.url_publica : null,
+      status: typeof orcamento.json.status === "string" ? orcamento.json.status : null,
+      clienteCriado: typeof cliente.json?.criado === "boolean" ? cliente.json.criado : null,
+    };
+  } catch (error) {
+    await logEvent({ scope: "whatsapp", level: "error", message: `API de orçamento indisponível: ${String(error)}` });
+    return { ok: false, kind: "erro", errors: [], message: String(error) };
+  }
+}

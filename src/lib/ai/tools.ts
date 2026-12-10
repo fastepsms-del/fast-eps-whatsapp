@@ -141,6 +141,51 @@ export const aiTools: FunctionDeclaration[] = [
   },
   ];
 
+/**
+ * Só entra na lista de ferramentas da IA quando a integração de orçamento está ligada e o atendimento é novo.
+ * A IA envia os dados do pedido; o sistema calcula tudo, e a IA nunca recebe nem cita valores.
+ */
+export const solicitarOrcamentoMolduraTool: FunctionDeclaration = {
+  name: "solicitar_orcamento_moldura",
+  description:
+    "Cadastra o cliente e solicita ao sistema de orçamentos da Fast EPS o orçamento de MOLDURAS EM EPS. Chame SOMENTE quando já " +
+    "tiver o nome do cliente e as medidas de todos os itens (modelo ou largura x altura, e a metragem linear de cada um). O sistema " +
+    "faz o cálculo e devolve um link do orçamento. Nunca chame para painel monolítico, projeto em PDF ou pedido que dependa de " +
+    "análise humana.",
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      nome: { type: Type.STRING, description: "Nome completo do cliente" },
+      cidade: { type: Type.STRING, description: "Cidade da obra, se informada" },
+      endereco: { type: Type.STRING, description: "Endereço da obra, se informado" },
+      itens: {
+        type: Type.ARRAY,
+        description: "Um item por modelo/medida diferente. Cada peça tem no máximo 1 metro: peças = metros lineares (arredonde para cima).",
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            modelo: { type: Type.STRING, description: "Código ou nome do modelo do catálogo, se o cliente escolheu um (ex.: Beaux-Arts, ripadinho)" },
+            largura_cm: { type: Type.NUMBER, description: "Largura em cm, para moldura sob medida" },
+            altura_cm: { type: Type.NUMBER, description: "Altura em cm, para moldura sob medida" },
+            metragem_linear: { type: Type.NUMBER, description: "Metros lineares totais deste item" },
+          },
+          required: ["metragem_linear"],
+        },
+      },
+      observacoes: { type: Type.STRING, description: "Observação curta e útil para a equipe" },
+    },
+    required: ["nome", "itens"],
+  },
+};
+
+export interface SolicitarOrcamentoMolduraArgs {
+  nome: string;
+  cidade?: string;
+  endereco?: string;
+  itens: Array<{ modelo?: string; largura_cm?: number; altura_cm?: number; metragem_linear: number }>;
+  observacoes?: string;
+}
+
 export interface UpdateLeadArgs {
     name?: string;
     city?: string;

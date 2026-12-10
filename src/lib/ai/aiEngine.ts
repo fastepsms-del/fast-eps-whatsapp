@@ -3,9 +3,10 @@ import type { Content, FunctionCall, Part } from "@google/genai";
 import { FunctionCallingConfigMode } from "@google/genai";
 import { MAX_RESPONSE_TOKENS } from "./geminiClient";
 import { generateContentResilient } from "./generate";
-import { aiTools, type ClassifyMessageArgs, type RequestHumanHandoffArgs, type SetLeadStatusArgs, type UpdateLeadArgs } from "./tools";
+import { aiTools, solicitarOrcamentoMolduraTool, type SolicitarOrcamentoMolduraArgs, type ClassifyMessageArgs, type RequestHumanHandoffArgs, type SetLeadStatusArgs, type UpdateLeadArgs } from "./tools";
 import { buildSystemPrompt } from "./systemPrompt";
 import { sanitizeReply } from "./sanitizeReply";
+import { isLeadEligibleForQuote, requestQuote } from "@/lib/quote/quoteApi";
 import { getKnowledgeBase } from "@/lib/config/knowledgeService";
 import { buildChatHistory, getRecentMessages, setMessageIntent } from "@/lib/conversation/messageService";
 import { applyHumanHandoff, applyLeadStatus, applyLeadUpdate, getLeadById } from "@/lib/leads/leadService";
@@ -29,14 +30,16 @@ export async function processInboundTurn(
     currentMessageParts: Part[],
   ): Promise<ProcessTurnResult> {
     const knowledgeBase = await getKnowledgeBase();
-    const systemPrompt = buildSystemPrompt({ knowledgeBase, lead });
+    // Orçamento automático só em atendimento novo e com a integração ligada; fora disso a ferramenta nem existe para a IA.
+    const quoteEnabled = isLeadEligibleForQuote(lead);
+    const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled });
 
   const history = await getRecentMessages(lead.id);
     const contents = buildChatHistory(history, { messageId: inboundMessageId, parts: currentMessageParts });
 
   const config = {
           systemInstruction: systemPrompt,
-          tools: [{ functionDeclarations: aiTools }],
+          tools: [{ functionDeclarations: quoteEnabled ? [...aiTools, solicitarOrcamentoMolduraTool] : aiTools }],
           toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.AUTO } },
           maxOutputTokens: MAX_RESPONSE_TOKENS,
     };
@@ -113,6 +116,44 @@ async function executeFunctionCalls(
                             const typedArgs = args as unknown as SetLeadStatusArgs;
                             await applyLeadStatus(lead.id, typedArgs);
                             results.push(functionResponsePart(call, { output: "status atualizado" }));
+                            break;
+                }
+                case "solicitar_orcamento_moldura": {
+                            const typedArgs = args as unknown as SolicitarOrcamentoMolduraArgs;
+                            const result = await requestQuote({
+                                      lead,
+                                      nome: typedArgs.nome,
+                                      cidade: typedArgs.cidade,
+                                      endereco: typedArgs.endereco,
+                                      itens: Array.isArray(typedArgs.itens) ? typedArgs.itens : [],
+                                      observacoes: typedArgs.observacoes,
+                            });
+                            if (result.ok) {
+                                      await applyLeadUpdate(lead.id, {
+                                                name: typedArgs.nome,
+                                                city: typedArgs.cidade,
+                                                productInterest: "MOLDURA_EPS",
+                                                wantsQuote: true,
+                                                notes: `Orçamento ${result.id} solicitado pela IA${result.urlPublica ? `: ${result.urlPublica}` : ""}`,
+                                      });
+                                      await applyLeadStatus(lead.id, { status: "ORCAMENTO_SOLICITADO" });
+                                      results.push(functionResponsePart(call, {
+                                                status: "ok",
+                                                url_publica: result.urlPublica,
+                                                instrucao: "Envie o link ao cliente dizendo que é o orçamento. NÃO cite nenhum valor nem estimativa.",
+                                      }));
+                            } else if (result.kind === "dados") {
+                                      results.push(functionResponsePart(call, {
+                                                status: "faltam_dados",
+                                                erros: result.errors,
+                                                instrucao: "Pergunte ao cliente, de forma natural, só o que falta ou está inválido. Não chame de novo até ter.",
+                                      }));
+                            } else {
+                                      results.push(functionResponsePart(call, {
+                                                status: "erro",
+                                                instrucao: "Diga que a equipe envia o orçamento em breve e chame request_human_handoff (categoria ORCAMENTO_PERSONALIZADO).",
+                                      }));
+                            }
                             break;
                 }
                 case "request_human_handoff": {

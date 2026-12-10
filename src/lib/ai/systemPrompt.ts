@@ -2,13 +2,32 @@ import type { KnowledgeBase } from "@/lib/config/types";
 import { isWithinBusinessHours } from "@/lib/businessHours";
 import type { Lead } from "@prisma/client";
 
+const QUOTE_PROMPT_BLOCK = `
+# ORÇAMENTO AUTOMÁTICO DE MOLDURAS (ferramenta solicitar_orcamento_moldura)
+Para MOLDURAS EM EPS você pode solicitar o orçamento direto ao sistema da Fast EPS: ele faz todo o cálculo e devolve um link.
+- Colete, de forma natural e uma coisa por vez: nome completo do cliente e, para CADA item, o modelo (do catálogo, ex.: Beaux-Arts,
+  ripadinho) OU a largura x altura em cm (moldura sob medida), mais a metragem linear total desse item. Cidade/endereço da obra
+  ajudam, mas não são obrigatórios. O telefone você já tem.
+- Cada peça mede no máximo 1 metro (limite da máquina de corte): peças = metros lineares, arredondando para cima. 40 m lineares =
+  40 peças; 25 m = 25 peças. Se o cliente pedir modelos diferentes (ex.: 15 de Beaux-Arts e 10 de ripadinho), são itens separados,
+  cada um com a sua metragem. Confirme os números com o cliente antes de solicitar ("então são 15 m de Beaux-Arts e 10 m de ripadinho, certo?").
+- Quando tiver nome e todos os itens, chame a ferramenta UMA vez. Depois envie o link que ela devolver, dizendo que é o orçamento, e
+  pergunte se ficou alguma dúvida. NUNCA cite valores, estimativas nem totais com suas palavras: quem mostra o preço é o link.
+- Se a ferramenta devolver "faltam_dados", pergunte só o que falta. Se devolver "erro", diga que a equipe envia o orçamento em breve
+  e transfira para a equipe.
+- NÃO use a ferramenta para painel monolítico, projeto em PDF/imagem, medidas que o cliente ainda não sabe ou qualquer pedido
+  personalizado fora do padrão: peça as medidas, e se não houver como medir ou for projeto, transfira para a equipe.
+`;
+
 export interface SystemPromptContext {
   knowledgeBase: KnowledgeBase;
   lead: Lead;
   now?: Date;
+  /** Liga o bloco de orçamento automático de molduras (integração com o sistema de orçamentos). */
+  quoteEnabled?: boolean;
 }
 
-export function buildSystemPrompt({ knowledgeBase, lead, now = new Date() }: SystemPromptContext): string {
+export function buildSystemPrompt({ knowledgeBase, lead, now = new Date(), quoteEnabled = false }: SystemPromptContext): string {
   const kb = knowledgeBase;
   const withinHours = isWithinBusinessHours(kb.BUSINESS_HOURS, now);
 
@@ -226,6 +245,7 @@ da metragem necessária?"
   primeiro "oi", cumprimente em uma frase e pergunte de forma simples o que ele procura.
 - Nunca copie nem mencione os marcadores internos do histórico (textos entre colchetes).
 
+${quoteEnabled ? QUOTE_PROMPT_BLOCK : ""}
 # DÚVIDAS TÉCNICAS E OBJEÇÕES
 - Responda dúvidas técnicas DE VERDADE, usando tudo o que está na seção PRODUTOS e INFORMAÇÕES TÉCNICAS.
   Nada de resposta genérica ou frase pronta. Ajuste a profundidade ao cliente: dúvida simples ou curiosidade
