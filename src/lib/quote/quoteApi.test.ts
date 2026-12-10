@@ -17,7 +17,7 @@ describe("quoteApi", () => {
   });
 
   it("monta o item de moldura por catálogo e sob medida", () => {
-    expect(toApiItem({ modelo: "MD-101", metragem_linear: 40 })).toEqual({ produto: "moldura_eps", metragem_linear: 40, modelo: "MD-101" });
-    expect(toApiItem({ largura_cm: 20, altura_cm: 30, metragem_linear: 25 })).toEqual({ produto: "moldura_eps", metragem_linear: 25, largura_cm: 20, altura_cm: 30 });
+    expect(toApiItem({ modelo: "MD-101", metragem_linear: 40 })).toEqual({ produto: "moldura_eps", metragem: 40, catalogo_codigo: "MD-101" });
+    expect(toApiItem({ largura_cm: 20, altura_cm: 30, metragem_linear: 25 })).toEqual({ produto: "moldura_eps", metragem: 25, largura_cm: 20, altura_cm: 30 });
   });
 });

@@ -46,8 +46,9 @@ export interface QuoteItemInput {
 
 /** Ponto único de mapeamento dos itens da IA para o formato da API (ajustar aqui se o contrato mudar). */
 export function toApiItem(item: QuoteItemInput): Record<string, unknown> {
-  const mapped: Record<string, unknown> = { produto: "moldura_eps", metragem_linear: Number(item.metragem_linear) };
-  if (item.modelo) mapped.modelo = String(item.modelo).trim();
+  // Nomes confirmados pela API: "metragem" (metros lineares) e "catalogo_codigo" (modelo do catálogo) OU largura_cm + altura_cm.
+  const mapped: Record<string, unknown> = { produto: "moldura_eps", metragem: Number(item.metragem_linear) };
+  if (item.modelo) mapped.catalogo_codigo = String(item.modelo).trim();
   if (item.largura_cm && item.altura_cm) {
     mapped.largura_cm = Number(item.largura_cm);
     mapped.altura_cm = Number(item.altura_cm);
