@@ -6,7 +6,7 @@ import { generateContentResilient } from "./generate";
 import { aiTools, solicitarOrcamentoMolduraTool, type SolicitarOrcamentoMolduraArgs, type ClassifyMessageArgs, type RequestHumanHandoffArgs, type SetLeadStatusArgs, type UpdateLeadArgs } from "./tools";
 import { buildSystemPrompt } from "./systemPrompt";
 import { sanitizeReply } from "./sanitizeReply";
-import { isLeadEligibleForQuote, requestQuote } from "@/lib/quote/quoteApi";
+import { checkSimpleQuote, isLeadEligibleForQuote, requestQuote } from "@/lib/quote/quoteApi";
 import { getKnowledgeBase } from "@/lib/config/knowledgeService";
 import { buildChatHistory, getRecentMessages, setMessageIntent } from "@/lib/conversation/messageService";
 import { applyHumanHandoff, applyLeadStatus, applyLeadUpdate, getLeadById } from "@/lib/leads/leadService";
@@ -120,6 +120,17 @@ async function executeFunctionCalls(
                 }
                 case "solicitar_orcamento_moldura": {
                             const typedArgs = args as unknown as SolicitarOrcamentoMolduraArgs;
+                            // Só pedidos simples saem sozinhos; o resto vai para a equipe montar (a regra é do sistema, não do prompt).
+                            const simplicity = checkSimpleQuote(Array.isArray(typedArgs.itens) ? typedArgs.itens : [], typedArgs.precisa_instalacao);
+                            if (!simplicity.simple) {
+                                      await logEvent({ scope: "ai", level: "info", message: `Orçamento não é simples (${simplicity.reason}), vai para a equipe`, metadata: { leadId: lead.id } });
+                                      results.push(functionResponsePart(call, {
+                                                status: "complexo",
+                                                motivo: simplicity.reason,
+                                                instrucao: "NÃO envie orçamento automático. Diga ao cliente, de forma natural, que este pedido a equipe monta com cuidado e já vai passar para eles; confirme a cidade da obra e transfira com request_human_handoff (categoria ORCAMENTO_PERSONALIZADO), resumindo o pedido.",
+                                      }));
+                                      break;
+                            }
                             const result = await requestQuote({
                                       lead,
                                       nome: typedArgs.nome,

@@ -23,9 +23,35 @@ export function quoteConfig(): QuoteConfig | null {
   return { baseUrl, apiKey, startsAt };
 }
 
-/** Só atendimentos novos (criados depois do início da integração) e sem humano atendendo. */
-export function isLeadEligibleForQuote(lead: Pick<Lead, "createdAt" | "humanHandoff">, config: QuoteConfig | null = quoteConfig()): boolean {
-  return Boolean(config) && !lead.humanHandoff && lead.createdAt.getTime() >= config!.startsAt.getTime();
+/**
+ * Só atendimentos novos (criados depois do início da integração) e sem humano atendendo. Se ORCAMENTO_TESTE_TELEFONES estiver
+ * preenchida (números separados por vírgula), só esses números podem usar a integração (liberação gradual).
+ */
+export function isLeadEligibleForQuote(lead: Pick<Lead, "createdAt" | "humanHandoff"> & { phone?: string }, config: QuoteConfig | null = quoteConfig()): boolean {
+  if (!config || lead.humanHandoff || lead.createdAt.getTime() < config.startsAt.getTime()) return false;
+  const allowList = (process.env.ORCAMENTO_TESTE_TELEFONES ?? "").split(",").map((p) => p.replace(/\D/g, "")).filter(Boolean);
+  if (allowList.length > 0) {
+    const phone = (lead.phone ?? "").replace(/\D/g, "");
+    return allowList.some((allowed) => phone.endsWith(allowed) || allowed.endsWith(phone));
+  }
+  return true;
+}
+
+/**
+ * Pedido "simples" o bastante para a IA solicitar e enviar o orçamento sozinha. Tudo que passar disto vai para a equipe.
+ * Os limites mudam por variável: ORCAMENTO_MAX_ITENS (padrão 3) e ORCAMENTO_MAX_METROS (padrão 100 m lineares no total).
+ */
+export function checkSimpleQuote(items: QuoteItemInput[], precisaInstalacao: boolean | undefined): { simple: boolean; reason?: string } {
+  const maxItems = Number(process.env.ORCAMENTO_MAX_ITENS) > 0 ? Number(process.env.ORCAMENTO_MAX_ITENS) : 3;
+  const maxMeters = Number(process.env.ORCAMENTO_MAX_METROS) > 0 ? Number(process.env.ORCAMENTO_MAX_METROS) : 100;
+  if (precisaInstalacao) return { simple: false, reason: "o cliente quer instalação pela Fast EPS" };
+  if (items.length === 0) return { simple: false, reason: "nenhum item informado" };
+  if (items.length > maxItems) return { simple: false, reason: `mais de ${maxItems} molduras diferentes` };
+  const total = items.reduce((sum, item) => sum + (Number(item.metragem_linear) || 0), 0);
+  if (items.some((item) => !(Number(item.metragem_linear) > 0))) return { simple: false, reason: "metragem inválida em algum item" };
+  if (total > maxMeters) return { simple: false, reason: `total acima de ${maxMeters} m lineares` };
+  if (items.some((item) => !item.modelo && !(item.largura_cm && item.altura_cm))) return { simple: false, reason: "falta modelo ou medidas em algum item" };
+  return { simple: true };
 }
 
 /** 556792615428 -> (67) 99261-5428 (formato do exemplo da API). Se não for um celular brasileiro, devolve os dígitos. */

@@ -172,9 +172,10 @@ export const solicitarOrcamentoMolduraTool: FunctionDeclaration = {
           required: ["metragem_linear"],
         },
       },
+      precisa_instalacao: { type: Type.BOOLEAN, description: "true se o cliente quer que a Fast EPS faça a instalação; false se é só o material (sem instalação)" },
       observacoes: { type: Type.STRING, description: "Observação curta e útil para a equipe" },
     },
-    required: ["nome", "itens"],
+    required: ["nome", "itens", "precisa_instalacao"],
   },
 };
 
@@ -183,6 +184,7 @@ export interface SolicitarOrcamentoMolduraArgs {
   cidade?: string;
   endereco?: string;
   itens: Array<{ modelo?: string; largura_cm?: number; altura_cm?: number; metragem_linear: number }>;
+  precisa_instalacao?: boolean;
   observacoes?: string;
 }
 
