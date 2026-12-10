@@ -72,14 +72,20 @@ export type QuoteResult =
   | { ok: true; id: string; urlPublica: string | null; status: string | null; clienteCriado: boolean | null }
   | { ok: false; kind: "dados" | "recusado" | "erro"; errors: Array<{ campo?: string; mensagem?: string }>; message: string };
 
-async function call(config: QuoteConfig, path: string, body: unknown): Promise<{ status: number; json: any }> {
+async function call(config: QuoteConfig, path: string, body: unknown): Promise<{ status: number; json: any; raw?: string; contentType?: string }> {
   const response = await fetch(`${config.baseUrl}${path}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(20_000),
   });
-  return { status: response.status, json: await response.json().catch(() => null) };
+  const text = await response.text().catch(() => "");
+  try {
+    return { status: response.status, json: JSON.parse(text) };
+  } catch {
+    // Resposta que não é JSON (ex.: página de login/erro do servidor): guarda um trecho para diagnóstico.
+    return { status: response.status, json: null, raw: text.slice(0, 400), contentType: response.headers.get("content-type") ?? undefined };
+  }
 }
 
 function extractErrors(json: any): Array<{ campo?: string; mensagem?: string }> {
@@ -109,7 +115,7 @@ export async function requestQuote(request: QuoteRequest): Promise<QuoteResult> 
       primeira_mensagem_em: primeiraMensagemEm,
     };
     const cliente = await call(config, "/api/ia/clientes", clientePayload);
-    request.trace?.push({ rota: "POST /api/ia/clientes", enviado: clientePayload, status: cliente.status, resposta: cliente.json });
+    request.trace?.push({ rota: "POST /api/ia/clientes", enviado: clientePayload, status: cliente.status, resposta: cliente.json ?? { naoEJson: cliente.raw, contentType: cliente.contentType } });
     if (cliente.status === 422) {
       const errors = extractErrors(cliente.json);
       return { ok: false, kind: "dados", errors, message: "A API recusou o cadastro do cliente" };
@@ -131,7 +137,7 @@ export async function requestQuote(request: QuoteRequest): Promise<QuoteResult> 
       observacoes: request.observacoes,
     };
     const orcamento = await call(config, "/api/ia/orcamentos", orcamentoPayload);
-    request.trace?.push({ rota: "POST /api/ia/orcamentos", enviado: orcamentoPayload, status: orcamento.status, resposta: orcamento.json });
+    request.trace?.push({ rota: "POST /api/ia/orcamentos", enviado: orcamentoPayload, status: orcamento.status, resposta: orcamento.json ?? { naoEJson: orcamento.raw, contentType: orcamento.contentType } });
     if (orcamento.status === 422) {
       const errors = extractErrors(orcamento.json);
       await logEvent({ scope: "whatsapp", level: "warn", message: "API de orçamento recusou os dados (422)", metadata: { erros: errors } });
