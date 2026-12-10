@@ -83,6 +83,10 @@ export async function processInboundTurn(
 interface ExecuteToolsCallbacks {
     onHandoff: () => void;
     onIntent: (intent: MessageIntent) => void;
+    /** Chamado quando o orçamento foi solicitado e o link está pronto. */
+    onQuote?: (urlPublica: string | null) => void;
+    /** Pedido manual de um atendente (botão "Enviar orçamento"): ignora a regra de "atendimento novo". */
+    quoteBypass?: boolean;
 }
 
 async function executeFunctionCalls(
@@ -138,8 +142,10 @@ async function executeFunctionCalls(
                                       endereco: typedArgs.endereco,
                                       itens: Array.isArray(typedArgs.itens) ? typedArgs.itens : [],
                                       observacoes: typedArgs.observacoes,
+                                      bypassEligibility: callbacks.quoteBypass,
                             });
                             if (result.ok) {
+                                      callbacks.onQuote?.(result.urlPublica);
                                       await applyLeadUpdate(lead.id, {
                                                 name: typedArgs.nome,
                                                 city: typedArgs.cidade,
@@ -221,6 +227,58 @@ function functionResponsePart(call: FunctionCall, response: Record<string, unkno
  * histórico de conversa (algo quebrou no meio de um atendimento em
  * andamento, aí sim faz sentido um humano assumir).
  */
+/**
+ * Botão "Enviar orçamento" do painel: a IA lê a conversa inteira, solicita o orçamento ao sistema com o que já foi combinado e
+ * escreve a mensagem para o cliente (com o link, se deu certo; ou a pergunta do que faltou; ou o aviso de que a equipe assume).
+ */
+export async function runQuoteFromConversation(lead: Lead): Promise<{ replyText: string; quoteSent: boolean }> {
+  const knowledgeBase = await getKnowledgeBase();
+  const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled: true });
+  const contents = buildChatHistory(await getRecentMessages(lead.id));
+  contents.push({
+    role: "user",
+    parts: [
+      {
+        text:
+          "[INSTRUÇÃO INTERNA, não é mensagem do cliente] Um atendente pediu para você enviar o orçamento agora, com o que já foi conversado. " +
+          "Leia a conversa inteira, junte o nome, as molduras (modelo ou largura x altura) com a metragem linear de cada uma e se quer instalação, " +
+          "e chame solicitar_orcamento_moldura UMA vez. Se o pedido for simples e a ferramenta devolver o link, escreva uma mensagem curta ao " +
+          "cliente enviando o link do orçamento (sem citar valores). Se faltar algum dado, pergunte só o que falta. Se for complexo, avise que a " +
+          "equipe monta e transfira.",
+      },
+    ],
+  });
+
+  const config = {
+    systemInstruction: systemPrompt,
+    tools: [{ functionDeclarations: [...aiTools.filter((tool) => tool.name !== "classify_message"), solicitarOrcamentoMolduraTool] }],
+    toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.AUTO } },
+    maxOutputTokens: MAX_RESPONSE_TOKENS,
+  };
+
+  let quoteSent = false;
+  const first = await generateContentResilient({ contents, config });
+  const calls = first.functionCalls ?? [];
+  let replyText = sanitizeReply(first.text ?? "");
+
+  if (calls.length > 0) {
+    const toolResults = await executeFunctionCalls(calls, lead, "", {
+      onHandoff: () => undefined,
+      onIntent: () => undefined,
+      onQuote: () => (quoteSent = true),
+      quoteBypass: true,
+    });
+    const modelTurn: Content = first.candidates?.[0]?.content ?? { role: "model", parts: calls.map((call) => ({ functionCall: call })) };
+    const second = await generateContentResilient({
+      contents: [...contents, modelTurn, { role: "user", parts: toolResults }],
+      config: { ...config, tools: undefined, toolConfig: undefined },
+    });
+    replyText = sanitizeReply(second.text ?? "") || replyText;
+  }
+  if (!replyText) throw new Error("IA não retornou texto de resposta");
+  return { replyText, quoteSent };
+}
+
 /** A IA já perguntou a cidade/local da obra nas últimas mensagens? Evita travar a transferência num cliente que não responde. */
 async function askedAboutLocationRecently(leadId: string): Promise<boolean> {
   const recent = await getRecentMessages(leadId, 8);

@@ -14,6 +14,7 @@ import { LiveConversation } from "@/components/LiveConversation";
 import { MediaSendForm } from "@/components/MediaSendForm";
 import { CONVERSATION_MESSAGE_LIMIT, toClientMessage } from "@/lib/conversation/clientMessage";
 import { MAX_MEDIA_BYTES } from "@/lib/conversation/mediaLimits";
+import { quoteConfig } from "@/lib/quote/quoteApi";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,9 @@ const NOTICES: Record<string, string> = {
   fora_da_janela: "Passou de 24 horas desde a última mensagem do cliente; a Meta não permite resposta livre.",
   ia_indisponivel: "A IA não conseguiu gerar a resposta agora (modelo sobrecarregado ou resposta vazia). A mensagem continua pendente; tente de novo em alguns instantes.",
   ia_respondeu_agora: "A IA respondeu o cliente. A mensagem aparece na conversa.",
+  orcamento_enviado: "Orçamento solicitado ao sistema e enviado ao cliente.",
+  orcamento_nao_enviado: "A IA não enviou o orçamento: faltou algum dado (ela perguntou ao cliente) ou o pedido não é simples e foi para a equipe. Veja a conversa.",
+  orcamento_indisponivel: "Integração de orçamento não está configurada.",
   ia_pausada: "Atendimento reativado, mas a IA está pausada no painel, então ela ainda não respondeu.",
 };
 
@@ -82,7 +86,7 @@ export default async function LeadDetailPage({
         {notice && (
           <p
             className={`mb-2 rounded-md px-3 py-2 text-sm ${
-              searchParams.notice === "ia_respondeu" || searchParams.notice === "ia_respondeu_agora" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+              searchParams.notice === "ia_respondeu" || searchParams.notice === "ia_respondeu_agora" || searchParams.notice === "orcamento_enviado" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
             }`}
           >
             {notice}
@@ -122,6 +126,18 @@ export default async function LeadDetailPage({
             Enviar
           </button>
         </form>
+        {quoteConfig() && (
+          <form
+            action={`/api/admin/leads/${lead.id}/send-quote`}
+            method="POST"
+            className="mt-2 flex items-center justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+          >
+            <span>A IA lê a conversa, solicita o orçamento ao sistema e envia a proposta ao cliente.</span>
+            <button type="submit" className="shrink-0 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">
+              Enviar orçamento
+            </button>
+          </form>
+        )}
         <MediaSendForm leadId={lead.id} />
         {!lead.humanHandoff && (
           <p className="mt-1 text-xs text-slate-400">
