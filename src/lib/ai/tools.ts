@@ -160,7 +160,7 @@ export const solicitarOrcamentoMolduraTool: FunctionDeclaration = {
       endereco: { type: Type.STRING, description: "Endereço da obra, se informado" },
       itens: {
         type: Type.ARRAY,
-        description: "Um item por modelo/medida diferente. Cada peça tem no máximo 1 metro: peças = metros lineares (arredonde para cima).",
+        description: "Um item por moldura diferente (modelo ou largura x altura), cada um com os SEUS metros lineares. Não converta em peças: o sistema faz isso.",
         items: {
           type: Type.OBJECT,
           properties: {

@@ -62,6 +62,10 @@ export interface QuoteRequest {
   endereco?: string;
   itens: QuoteItemInput[];
   observacoes?: string;
+  /** Só para testes: chave de idempotência própria (senão é derivada do lead e dos itens). */
+  idempotencyKey?: string;
+  /** Só para testes: recebe cada chamada à API (rota, status e resposta, sem a chave). */
+  trace?: Array<{ rota: string; enviado: unknown; status: number; resposta: unknown }>;
 }
 
 export type QuoteResult =
@@ -97,13 +101,15 @@ export async function requestQuote(request: QuoteRequest): Promise<QuoteResult> 
     const firstInbound = await prisma.message.findFirst({ where: { leadId: request.lead.id, direction: "INBOUND" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } });
     const primeiraMensagemEm = (firstInbound?.createdAt ?? request.lead.createdAt).toISOString();
 
-    const cliente = await call(config, "/api/ia/clientes", {
+    const clientePayload = {
       nome: request.nome,
       telefone: formatBrPhone(request.lead.phone),
       cidade: request.cidade,
       endereco: request.endereco,
       primeira_mensagem_em: primeiraMensagemEm,
-    });
+    };
+    const cliente = await call(config, "/api/ia/clientes", clientePayload);
+    request.trace?.push({ rota: "POST /api/ia/clientes", enviado: clientePayload, status: cliente.status, resposta: cliente.json });
     if (cliente.status === 422) {
       const errors = extractErrors(cliente.json);
       return { ok: false, kind: "dados", errors, message: "A API recusou o cadastro do cliente" };
@@ -116,14 +122,16 @@ export async function requestQuote(request: QuoteRequest): Promise<QuoteResult> 
 
     const itens = request.itens.map(toApiItem);
     // Mesma chave para o mesmo pedido: se a IA repetir a chamada, a API devolve o mesmo orçamento e não duplica.
-    const idempotencyKey = `${request.lead.id}:${JSON.stringify(itens)}`.slice(0, 190);
-    const orcamento = await call(config, "/api/ia/orcamentos", {
+    const idempotencyKey = request.idempotencyKey ?? `${request.lead.id}:${JSON.stringify(itens)}`.slice(0, 190);
+    const orcamentoPayload = {
       chave_idempotencia: idempotencyKey,
       cliente_id: clienteId,
       primeira_mensagem_em: primeiraMensagemEm,
       itens,
       observacoes: request.observacoes,
-    });
+    };
+    const orcamento = await call(config, "/api/ia/orcamentos", orcamentoPayload);
+    request.trace?.push({ rota: "POST /api/ia/orcamentos", enviado: orcamentoPayload, status: orcamento.status, resposta: orcamento.json });
     if (orcamento.status === 422) {
       const errors = extractErrors(orcamento.json);
       await logEvent({ scope: "whatsapp", level: "warn", message: "API de orçamento recusou os dados (422)", metadata: { erros: errors } });
