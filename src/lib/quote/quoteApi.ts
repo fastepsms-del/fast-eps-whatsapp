@@ -64,6 +64,8 @@ export interface QuoteRequest {
   observacoes?: string;
   /** Só para testes: chave de idempotência própria (senão é derivada do lead e dos itens). */
   idempotencyKey?: string;
+  /** Força o modo de teste nesta chamada (a rota de teste sempre usa). Senão vale a variável ORCAMENTO_MODO_TESTE=1. */
+  testMode?: boolean;
   /** Só para testes: recebe cada chamada à API (rota, status e resposta, sem a chave). */
   trace?: Array<{ rota: string; enviado: unknown; status: number; resposta: unknown }>;
 }
@@ -72,10 +74,11 @@ export type QuoteResult =
   | { ok: true; id: string; urlPublica: string | null; status: string | null; clienteCriado: boolean | null }
   | { ok: false; kind: "dados" | "recusado" | "erro"; errors: Array<{ campo?: string; mensagem?: string }>; message: string };
 
-async function call(config: QuoteConfig, path: string, body: unknown): Promise<{ status: number; json: any; raw?: string; contentType?: string }> {
+async function call(config: QuoteConfig, path: string, body: unknown, testMode: boolean): Promise<{ status: number; json: any; raw?: string; contentType?: string }> {
   const response = await fetch(`${config.baseUrl}${path}`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
+    // X-Modo-Teste: 1 faz o sistema marcar cliente e orçamento como [TESTE]. Em produção real, ORCAMENTO_MODO_TESTE fica desligado.
+    headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json", ...(testMode ? { "X-Modo-Teste": "1" } : {}) },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(20_000),
   });
@@ -114,7 +117,8 @@ export async function requestQuote(request: QuoteRequest): Promise<QuoteResult> 
       endereco: request.endereco,
       primeira_mensagem_em: primeiraMensagemEm,
     };
-    const cliente = await call(config, "/api/ia/clientes", clientePayload);
+    const testMode = request.testMode ?? process.env.ORCAMENTO_MODO_TESTE === "1";
+    const cliente = await call(config, "/api/ia/clientes", clientePayload, testMode);
     request.trace?.push({ rota: "POST /api/ia/clientes", enviado: clientePayload, status: cliente.status, resposta: cliente.json ?? { naoEJson: cliente.raw, contentType: cliente.contentType } });
     if (cliente.status === 422) {
       const errors = extractErrors(cliente.json);
@@ -136,7 +140,7 @@ export async function requestQuote(request: QuoteRequest): Promise<QuoteResult> 
       itens,
       observacoes: request.observacoes,
     };
-    const orcamento = await call(config, "/api/ia/orcamentos", orcamentoPayload);
+    const orcamento = await call(config, "/api/ia/orcamentos", orcamentoPayload, testMode);
     request.trace?.push({ rota: "POST /api/ia/orcamentos", enviado: orcamentoPayload, status: orcamento.status, resposta: orcamento.json ?? { naoEJson: orcamento.raw, contentType: orcamento.contentType } });
     if (orcamento.status === 422) {
       const errors = extractErrors(orcamento.json);
