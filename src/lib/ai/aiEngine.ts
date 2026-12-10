@@ -158,6 +158,16 @@ async function executeFunctionCalls(
                 }
                 case "request_human_handoff": {
                             const typedArgs = args as unknown as RequestHumanHandoffArgs;
+                            // Antes de passar para a equipe, a IA precisa saber de onde é a obra (frete). Se ainda não sabe e não
+                            // perguntou há pouco, devolve o aviso e ela pergunta; reclamação não espera.
+                            const fresh = await getLeadById(lead.id);
+                            if (typedArgs.category !== "RECLAMACAO" && !fresh?.city?.trim() && !(await askedAboutLocationRecently(lead.id))) {
+                                      results.push(functionResponsePart(call, {
+                                                status: "falta_localizacao",
+                                                instrucao: "Ainda não sabemos de onde é a obra. NÃO transfira agora: pergunte a cidade (Campo Grande ou outra cidade de MS?) e, quando o cliente responder, registre com update_lead e só então transfira.",
+                                      }));
+                                      break;
+                            }
                             await applyHumanHandoff(lead.id, typedArgs);
                             callbacks.onHandoff();
                             results.push(functionResponsePart(call, { output: "transferido para atendimento humano" }));
@@ -200,6 +210,12 @@ function functionResponsePart(call: FunctionCall, response: Record<string, unkno
  * histórico de conversa (algo quebrou no meio de um atendimento em
  * andamento, aí sim faz sentido um humano assumir).
  */
+/** A IA já perguntou a cidade/local da obra nas últimas mensagens? Evita travar a transferência num cliente que não responde. */
+async function askedAboutLocationRecently(leadId: string): Promise<boolean> {
+  const recent = await getRecentMessages(leadId, 8);
+  return recent.some((m) => m.direction === "OUTBOUND" && /cidade|de onde|onde (fica|[ée]) a obra|campo grande ou|local da obra/i.test(m.content ?? ""));
+}
+
 export const TECHNICAL_FAILURE_HANDOFF_REASON = "Falha técnica ao processar mensagem com a IA — encaminhado automaticamente.";
 
 /**

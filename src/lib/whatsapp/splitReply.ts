@@ -1,5 +1,5 @@
-const MIN_LENGTH_TO_SPLIT = 200;
-const TARGET_PART = 280; // tamanho médio desejado de cada mensagem
+const MIN_LENGTH_TO_SPLIT = 160;
+const TARGET_PART = 220; // tamanho médio desejado de cada mensagem
 const MIN_PART = 60;
 
 /** Posições (índice do início do trecho seguinte) onde dá para cortar: depois de parágrafo ou de fim de frase. */

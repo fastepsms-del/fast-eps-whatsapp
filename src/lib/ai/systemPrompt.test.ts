@@ -151,3 +151,28 @@ describe("orçamento automático de molduras", () => {
     expect(on).toContain("NUNCA cite valores");
   });
 });
+
+describe("perguntas essenciais e catálogo", () => {
+  const prompt = buildSystemPrompt({ knowledgeBase: DEFAULT_KNOWLEDGE_BASE, lead: fakeLead() });
+
+  it("exige a localização antes de passar para a equipe", () => {
+    expect(prompt).toContain("PERGUNTAS ESSENCIAIS ANTES DE PASSAR PARA A EQUIPE");
+    expect(prompt).toContain("DE ONDE É a obra");
+    expect(prompt).toContain("frete");
+  });
+
+  it("explica o catálogo 3D como estimativa e indica o Instagram para obras", () => {
+    expect(prompt).toContain("CATÁLOGO 3D");
+    expect(prompt).toContain("Não é o valor final");
+    expect(prompt).toContain("@fast_eps");
+    expect(prompt).toContain("ainda não está cadastrado");
+  });
+
+  it("usa o link do catálogo quando ele está configurado", () => {
+    process.env.CATALOGO_URL = "https://exemplo.com/catalogo";
+    const withLink = buildSystemPrompt({ knowledgeBase: DEFAULT_KNOWLEDGE_BASE, lead: fakeLead() });
+    delete process.env.CATALOGO_URL;
+    expect(withLink).toContain("https://exemplo.com/catalogo");
+    expect(withLink).not.toContain("ainda não está cadastrado");
+  });
+});

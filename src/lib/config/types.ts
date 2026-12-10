@@ -68,6 +68,8 @@ export interface ContactInfoConfig {
   supportEmail: string | null;
   website: string | null;
   instagram: string | null;
+  /** Link rápido do catálogo 3D de molduras (estimativa de preço; não é o valor final). A variável CATALOGO_URL tem prioridade. */
+  catalogUrl?: string | null;
 }
 
 export interface BusinessHoursConfig {

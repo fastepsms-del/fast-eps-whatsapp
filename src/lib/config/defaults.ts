@@ -385,6 +385,7 @@ export const DEFAULT_KNOWLEDGE_BASE: KnowledgeBase = {
     supportEmail: null,
     website: null,
     instagram: "@fast_eps (https://www.instagram.com/fast_eps/)",
+    catalogUrl: null,
   },
 
   BUSINESS_HOURS: {
