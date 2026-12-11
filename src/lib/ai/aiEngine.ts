@@ -12,6 +12,11 @@ import { buildChatHistory, getRecentMessages, setMessageIntent } from "@/lib/con
 import { applyHumanHandoff, applyLeadStatus, applyLeadUpdate, getLeadById } from "@/lib/leads/leadService";
 import { logEvent } from "@/lib/logger";
 
+/** Chamadas ao Gemini SEM ferramentas: sem este aviso o modelo escreve "classify_message(...)" como texto e isso chega ao cliente. */
+const NO_TOOLS_NOTE =
+  "\n\n[IMPORTANTE: nesta resposta NÃO existem ferramentas. Escreva SOMENTE a mensagem para o cliente. NUNCA escreva nomes de ferramentas " +
+  "nem chamadas como classify_message(...), update_lead(...), set_lead_status(...) ou request_human_handoff(...).]";
+
 export interface ProcessTurnResult {
     replyText: string;
     handedOff: boolean;
@@ -66,7 +71,7 @@ export async function processInboundTurn(
         // Segunda chamada só para escrever o texto: sem ferramentas, para o modelo não devolver só chamadas de função de novo.
         const followUp = await generateContentResilient({
                 contents: [...contents, modelTurn, { role: "user", parts: toolResultParts }],
-                config: { ...config, tools: undefined, toolConfig: undefined },
+                config: { ...config, systemInstruction: `${systemPrompt}${NO_TOOLS_NOTE}`, tools: undefined, toolConfig: undefined },
         });
         replyText = sanitizeReply(followUp.text ?? "");
   }
@@ -271,7 +276,7 @@ export async function runQuoteFromConversation(lead: Lead): Promise<{ replyText:
     const modelTurn: Content = first.candidates?.[0]?.content ?? { role: "model", parts: calls.map((call) => ({ functionCall: call })) };
     const second = await generateContentResilient({
       contents: [...contents, modelTurn, { role: "user", parts: toolResults }],
-      config: { ...config, tools: undefined, toolConfig: undefined },
+      config: { ...config, systemInstruction: `${systemPrompt}${NO_TOOLS_NOTE}`, tools: undefined, toolConfig: undefined },
     });
     replyText = sanitizeReply(second.text ?? "") || replyText;
   }
@@ -327,7 +332,7 @@ export async function generateOnDemandReply(lead: Lead): Promise<string> {
       },
     ],
   });
-  const response = await generateContentResilient({ contents, config: { systemInstruction: systemPrompt, maxOutputTokens: MAX_RESPONSE_TOKENS } });
+  const response = await generateContentResilient({ contents, config: { systemInstruction: `${systemPrompt}${NO_TOOLS_NOTE}`, maxOutputTokens: MAX_RESPONSE_TOKENS } });
   const text = sanitizeReply(response.text ?? "");
   if (!text) throw new Error("IA não retornou texto de resposta");
   return text;
@@ -361,7 +366,7 @@ export async function generateFollowUpText(lead: Lead): Promise<string | null> {
 
   const response = await generateContentResilient({
     contents,
-    config: { systemInstruction: systemPrompt, maxOutputTokens: MAX_RESPONSE_TOKENS },
+    config: { systemInstruction: `${systemPrompt}${NO_TOOLS_NOTE}`, maxOutputTokens: MAX_RESPONSE_TOKENS },
   });
   const text = sanitizeReply(response.text ?? "");
   if (!text || /^nenhum\b/i.test(text)) return null;

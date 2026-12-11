@@ -17,3 +17,21 @@ describe("sanitizeReply", () => {
     expect(sanitizeReply(text)).toBe(text);
   });
 });
+
+describe("sanitizeReply: chamadas de ferramenta escritas como texto", () => {
+  it("remove o vazamento visto pelo cliente", () => {
+    const leaked =
+      "Claro! Vou verificar isso para você.\nclassify_message(intent='ORCAMENTO')\nupdate_lead(product_of_interest='MOLDURA_EPS', temperature='QUENTE')\nset_lead_status(status='EM_ATENDIMENTO')";
+    expect(sanitizeReply(leaked)).toBe("Claro! Vou verificar isso para você.");
+  });
+
+  it("remove também em bloco de código e deixa vazio se só havia chamadas", () => {
+    expect(sanitizeReply("```python\nclassify_message(intent='OUTRO')\n```")).toBe("");
+    expect(sanitizeReply("Oi! Tudo bem? update_lead(name='Ana')")).toBe("Oi! Tudo bem?");
+  });
+
+  it("não mexe em texto normal que cita parênteses", () => {
+    const text = "A moldura (sob medida) é calculada por metro linear.";
+    expect(sanitizeReply(text)).toBe(text);
+  });
+});
