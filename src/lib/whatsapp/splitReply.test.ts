@@ -6,22 +6,26 @@ describe("splitReply", () => {
     expect(splitReply("Oi! Tudo bem? Me conta o que você precisa.")).toHaveLength(1);
   });
 
-  it("divide resposta média em duas, cortando em fim de frase", () => {
+  it("resposta longa vira uma única mensagem curta, sem cortar frase", () => {
     const text =
-      "A moldura em EPS é feita sob medida e o cálculo é por metro linear, então o valor depende das medidas do seu muro. " +
+      "Recebemos suas informações aqui! A moldura em EPS é feita sob medida e calculada por metro linear. " +
       "O EPS funciona só como molde, e a resistência vem da argamassa com tela de fibra de vidro, que protege de chuva e sol. " +
       "Você já tem as medidas do local?";
     const parts = splitReply(text);
-    expect(parts).toHaveLength(2);
-    expect(parts.join(" ")).toBe(text);
+    expect(parts).toHaveLength(1);
+    expect(parts[0]!.length).toBeLessThanOrEqual(240);
     expect(parts[0]).toMatch(/[.!?]$/);
+    expect(parts[0]).toContain("Recebemos suas informações");
   });
 
-  it("prefere cortar no parágrafo", () => {
-    const first = "A moldura é feita sob medida e calculada por metro linear, então depende das medidas do seu muro e do modelo escolhido.";
-    const second = "Você já tem as medidas do local ou prefere que a gente tire? Em Campo Grande, a visita para medir não tem custo.";
-    const parts = splitReply(`${first}\n\n${second}`);
-    expect(parts).toEqual([first, second]);
+  it("preserva a frase do link mesmo no fim do texto", () => {
+    const text =
+      "Montei sua proposta com carinho, conferindo cada medida e cada modelo que você pediu aqui na conversa de hoje. " +
+      "Ela leva em conta o que combinamos sobre as molduras da fachada e do muro, inclusive o acabamento. " +
+      "Pode abrir por aqui: https://exemplo.com/?p=abc123";
+    const parts = splitReply(text);
+    expect(parts).toHaveLength(1);
+    expect(parts[0]).toContain("https://exemplo.com/?p=abc123");
   });
 
   it("não corta quando não há ponto bom", () => {

@@ -1,46 +1,48 @@
-const MIN_LENGTH_TO_SPLIT = 160;
-const TARGET_PART = 220; // tamanho médio desejado de cada mensagem
-const MIN_PART = 60;
+/** Limite de uma resposta da IA. Mensagem comprida demais vira pilha de texto e soa automático. */
+export const MAX_REPLY_LENGTH = 240;
 
-/** Posições (índice do início do trecho seguinte) onde dá para cortar: depois de parágrafo ou de fim de frase. */
-function boundaries(text: string): number[] {
-  const points = new Set<number>();
-  const paragraph = /\n\s*\n/g;
-  let match: RegExpExecArray | null;
-  while ((match = paragraph.exec(text))) points.add(match.index + match[0].length);
-  const sentence = /[.!?…]+["')\]]*\s+(?=\S)/g;
-  while ((match = sentence.exec(text))) points.add(match.index + match[0].length);
-  return Array.from(points).sort((a, b) => a - b);
+/** Quebra em frases (mantendo a pontuação). */
+function sentences(text: string): string[] {
+  return text
+    .replace(/\s*\n+\s*/g, " ")
+    .split(/(?<=[.!?…])\s+(?=\S)/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 /**
- * Divide uma resposta longa em 2 a 4 mensagens de tamanho parecido, sempre cortando em
- * fim de parágrafo ou de frase. Resposta curta, ou sem ponto de corte bom, continua como uma mensagem só.
+ * Garante UMA mensagem curta (até ~240 caracteres): fica com as primeiras frases que cabem
+ * e, se houver link (catálogo, orçamento, Instagram), preserva a frase do link.
+ * Nunca corta no meio de uma frase. Mantém o nome por compatibilidade com quem chama.
  */
 export function splitReply(text: string): string[] {
   const clean = text.trim();
-  if (clean.length < MIN_LENGTH_TO_SPLIT) return [clean];
+  if (clean.length <= MAX_REPLY_LENGTH) return [clean];
 
-  const wanted = Math.min(4, Math.max(2, Math.ceil(clean.length / TARGET_PART)));
-  const candidates = boundaries(clean).filter((i) => i >= MIN_PART && clean.length - i >= MIN_PART);
-  if (candidates.length === 0) return [clean];
+  const list = sentences(clean);
+  if (list.length <= 1) return [clean];
 
-  const cuts: number[] = [];
-  for (let k = 1; k < wanted; k += 1) {
-    const target = (clean.length * k) / wanted;
-    const best = candidates
-      .filter((c) => !cuts.includes(c) && (cuts.length === 0 || c - (cuts[cuts.length - 1] ?? 0) >= MIN_PART))
-      .sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0];
-    if (best !== undefined) cuts.push(best);
+  const hasLink = (s: string) => /https?:\/\//i.test(s);
+  const linkIdx = list.findIndex(hasLink);
+  const chosen: number[] = [];
+  let size = 0;
+
+  // O link vem primeiro na reserva: é o que o cliente precisa receber.
+  if (linkIdx >= 0) {
+    chosen.push(linkIdx);
+    size = (list[linkIdx] ?? "").length;
   }
-  cuts.sort((a, b) => a - b);
-
-  const parts: string[] = [];
-  let start = 0;
-  for (const cut of cuts) {
-    parts.push(clean.slice(start, cut).trim());
-    start = cut;
+  for (let i = 0; i < list.length; i += 1) {
+    if (chosen.includes(i)) continue;
+    const len = (list[i] ?? "").length + 1;
+    // sempre aceita a primeira frase; as demais só se couberem
+    if (chosen.length === 0 || size + len <= MAX_REPLY_LENGTH) {
+      chosen.push(i);
+      size += len;
+    } else if (!hasLink(list[i] ?? "")) {
+      break;
+    }
   }
-  parts.push(clean.slice(start).trim());
-  return parts.filter(Boolean);
+  chosen.sort((a, b) => a - b);
+  return [chosen.map((i) => list[i]).join(" ")];
 }
