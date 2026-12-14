@@ -168,7 +168,10 @@ export default async function LeadDetailPage({
           <dl className="space-y-2 text-sm">
             <div className="flex items-center justify-between">
               <dt className="text-slate-500">SDR</dt>
-              <dd className="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-semibold text-sky-700">{SDR_NAME}</dd>
+              <dd className="flex items-center gap-1.5">
+                <span className="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-semibold text-sky-700">{SDR_NAME}</span>
+                <span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold uppercase text-emerald-700" title="O cadastro e o primeiro atendimento são feitos pelo bot (IA)">🤖 bot</span>
+              </dd>
             </div>
             <div className="flex items-center justify-between">
               <dt className="text-slate-500">Closer</dt>
