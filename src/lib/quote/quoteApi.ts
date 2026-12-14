@@ -101,7 +101,7 @@ export interface QuoteRequest {
 }
 
 export type QuoteResult =
-  | { ok: true; id: string; urlPublica: string | null; status: string | null; clienteCriado: boolean | null }
+  | { ok: true; id: string; urlPublica: string | null; status: string | null; clienteCriado: boolean | null; clienteId: string; nomeEnviado: string; telefoneEnviado: string; sistema: string }
   | { ok: false; kind: "dados" | "recusado" | "erro"; errors: Array<{ campo?: string; mensagem?: string }>; message: string };
 
 async function call(config: QuoteConfig, path: string, body: unknown, testMode: boolean): Promise<{ status: number; json: any; raw?: string; contentType?: string }> {
@@ -189,9 +189,37 @@ export async function requestQuote(request: QuoteRequest): Promise<QuoteResult> 
       urlPublica: typeof orcamento.json.url_publica === "string" ? orcamento.json.url_publica : null,
       status: typeof orcamento.json.status === "string" ? orcamento.json.status : null,
       clienteCriado: typeof cliente.json?.criado === "boolean" ? cliente.json.criado : null,
+      clienteId: String(clienteId),
+      nomeEnviado: request.nome,
+      telefoneEnviado: clientePayload.telefone,
+      sistema: config.baseUrl.replace(/^https?:\/\//, ""),
     };
   } catch (error) {
     await logEvent({ scope: "whatsapp", level: "error", message: `API de orçamento indisponível: ${String(error)}` });
     return { ok: false, kind: "erro", errors: [], message: String(error) };
+  }
+}
+
+/** Só cadastra (ou localiza) o cliente no sistema de orçamentos, sem pedir orçamento. */
+export async function registerClientOnly(input: { lead: Lead; nome: string; cidade?: string; testMode?: boolean }): Promise<{ ok: true; clienteId: string; criado: boolean | null; nome: string; telefone: string; sistema: string } | { ok: false; message: string }> {
+  const config = quoteConfig();
+  if (!config) return { ok: false, message: "Integração de orçamento não configurada" };
+  try {
+    const firstInbound = await prisma.message.findFirst({ where: { leadId: input.lead.id, direction: "INBOUND" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } });
+    const payload = {
+      nome: input.nome,
+      telefone: formatBrPhone(input.lead.phone),
+      cidade: input.cidade,
+      primeira_mensagem_em: (firstInbound?.createdAt ?? input.lead.createdAt).toISOString(),
+    };
+    const response = await call(config, "/api/ia/clientes", payload, input.testMode ?? process.env.ORCAMENTO_MODO_TESTE === "1");
+    const id = response.json?.cliente_id;
+    if (response.status >= 300 || !id) {
+      const errors = extractErrors(response.json);
+      return { ok: false, message: `HTTP ${response.status}${errors.length ? `: ${errors.map((e) => e.mensagem).join("; ")}` : ""}` };
+    }
+    return { ok: true, clienteId: String(id), criado: typeof response.json?.criado === "boolean" ? response.json.criado : null, nome: input.nome, telefone: payload.telefone, sistema: config.baseUrl.replace(/^https?:\/\//, "") };
+  } catch (error) {
+    return { ok: false, message: String(error) };
   }
 }

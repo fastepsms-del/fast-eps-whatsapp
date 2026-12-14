@@ -7,6 +7,9 @@ import {
   getSourceCounts,
   getCloserCounts,
 } from "@/lib/analytics/dashboardStats";
+import { listActivity } from "@/lib/activity/aiActivity";
+import { ActivityList } from "@/components/admin/ActivityList";
+import Link from "next/link";
 import { getQuoteStats } from "@/lib/quote/quoteLog";
 import { StatTile } from "@/components/charts/StatTile";
 import { HorizontalBarChart } from "@/components/charts/HorizontalBarChart";
@@ -24,7 +27,7 @@ function weekOverWeekHint(current: number, previous: number): string {
 }
 
 export default async function AdminDashboardPage() {
-  const [kpis, statusCounts, productCounts, temperatureCounts, messagesPerDay, sourceCounts, closerCounts, quoteStats] = await Promise.all([
+  const [kpis, statusCounts, productCounts, temperatureCounts, messagesPerDay, sourceCounts, closerCounts, quoteStats, recentActivity] = await Promise.all([
     getDashboardKpis(),
     getLeadStatusCounts(),
     getProductInterestCounts(),
@@ -33,6 +36,7 @@ export default async function AdminDashboardPage() {
     getSourceCounts(),
     getCloserCounts(),
     getQuoteStats(),
+    listActivity(8),
   ]);
 
   return (
@@ -96,6 +100,16 @@ export default async function AdminDashboardPage() {
           <h2 className="mb-3 text-sm font-bold text-slate-800">Leads por closer</h2>
           <HorizontalBarChart data={closerCounts} color="#16a34a" />
         </div>
+      </div>
+
+      <div className="card p-5">
+        <div className="mb-1 flex items-center justify-between">
+          <h2 className="text-sm font-bold text-slate-800">O que a IA fez (últimas ações)</h2>
+          <Link href="/admin/atividade" className="text-xs font-semibold text-brand-600 hover:underline">
+            Ver tudo →
+          </Link>
+        </div>
+        <ActivityList rows={recentActivity} compact />
       </div>
     </div>
   );

@@ -12,6 +12,7 @@ import { buildChatHistory, getRecentMessages, recordInternalNote, setMessageInte
 import { getQuoteSettings } from "@/lib/quote/quoteSettings";
 import { recordQuoteRequest } from "@/lib/quote/quoteLog";
 import { getNewLeadsOnlySince } from "@/lib/aiSwitch";
+import { recordActivity } from "@/lib/activity/aiActivity";
 import { applyHumanHandoff, applyLeadStatus, applyLeadUpdate, getLeadById } from "@/lib/leads/leadService";
 import { logEvent } from "@/lib/logger";
 
@@ -140,6 +141,7 @@ async function executeFunctionCalls(
                             const simplicity = checkSimpleQuote(Array.isArray(typedArgs.itens) ? typedArgs.itens : [], typedArgs.precisa_instalacao);
                             if (!simplicity.simple) {
                                       await logEvent({ scope: "ai", level: "info", message: `Orçamento não é simples (${simplicity.reason}), vai para a equipe`, metadata: { leadId: lead.id } });
+                                      await recordActivity({ leadId: lead.id, kind: "ORCAMENTO_COMPLEXO", ok: true, title: "Pedido de orçamento complexo: não foi lançado no sistema", detail: `Motivo: ${simplicity.reason}. A IA passa para a equipe montar.` });
                                       results.push(functionResponsePart(call, {
                                                 status: "complexo",
                                                 motivo: simplicity.reason,
@@ -171,6 +173,18 @@ async function executeFunctionCalls(
                                       summary,
                                       error: result.ok ? null : `${result.kind}: ${result.message}`,
                             });
+                            if (result.ok) {
+                                      await recordActivity({
+                                                leadId: lead.id,
+                                                kind: testMode ? "ORCAMENTO_TESTE" : "ORCAMENTO_SOLICITADO",
+                                                title: testMode ? "Orçamento de TESTE lançado no sistema de orçamentos (cliente não recebeu)" : "Orçamento lançado no sistema de orçamentos e link enviado ao cliente",
+                                                detail: `Sistema: ${result.sistema} · salvo como cliente "${result.nomeEnviado}" (${result.telefoneEnviado}) · cliente ${result.clienteCriado === false ? "já existia" : "novo"} · orçamento ${result.id}\n${summary}${result.urlPublica ? `\n${result.urlPublica}` : ""}`,
+                                      });
+                            } else if (result.kind === "dados") {
+                                      await recordActivity({ leadId: lead.id, kind: "ORCAMENTO_FALTAM_DADOS", ok: false, title: "O sistema de orçamentos recusou o pedido: faltam dados", detail: `${result.errors.map((e) => `${e.campo ?? ""} ${e.mensagem ?? ""}`).join("; ")}\n${summary}` });
+                            } else {
+                                      await recordActivity({ leadId: lead.id, kind: "ORCAMENTO_ERRO", ok: false, title: result.kind === "recusado" ? "Orçamento não enviado: atendimento fora da regra" : "ERRO ao lançar no sistema de orçamentos", detail: `${result.message}\n${summary}` });
+                            }
                             if (result.ok && testMode) {
                                       callbacks.onQuote?.(result.urlPublica);
                                       await recordInternalNote(

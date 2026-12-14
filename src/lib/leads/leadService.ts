@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db/prisma";
 import type { Lead, LeadSource } from "@prisma/client";
 import type { RequestHumanHandoffArgs, SetLeadStatusArgs, UpdateLeadArgs } from "@/lib/ai/tools";
 import { logEvent } from "@/lib/logger";
+import { recordActivity } from "@/lib/activity/aiActivity";
 
 /**
  * Busca o lead pelo telefone (wa_id) ou cria um novo caso seja o primeiro
@@ -94,6 +95,12 @@ export async function applyHumanHandoff(leadId: string, args: RequestHumanHandof
     level: "info",
     message: `Lead ${leadId} transferido para atendimento humano (${args.category})`,
     metadata: { leadId, category: args.category, reason: args.reason },
+  });
+  await recordActivity({
+    leadId,
+    kind: "TRANSFERIDO",
+    title: `Passou para a equipe${lead.assignedToName ? ` (${lead.assignedToName})` : ""}`,
+    detail: `${args.category}: ${args.reason}`,
   });
   return lead;
 }

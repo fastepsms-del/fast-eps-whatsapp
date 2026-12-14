@@ -1,8 +1,8 @@
 export function StatusBadge({ status, handoff }: { status: string; handoff: boolean }) {
   if (handoff) {
-    return <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800">ATENDIMENTO HUMANO</span>;
+    return <span className="chip bg-amber-100 text-amber-800"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" />Atendimento humano</span>;
   }
-  return <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">{status.replaceAll("_", " ")}</span>;
+  return <span className="chip bg-slate-100 text-slate-700"><span className="h-1.5 w-1.5 rounded-full bg-slate-400" />{status.replaceAll("_", " ").toLowerCase().replace(/^./, (c) => c.toUpperCase())}</span>;
 }
 
 const TEMPERATURE_STYLES: Record<string, string> = {
@@ -14,7 +14,7 @@ const TEMPERATURE_STYLES: Record<string, string> = {
 
 export function TemperatureBadge({ temperature }: { temperature: string }) {
   const classes = TEMPERATURE_STYLES[temperature] ?? TEMPERATURE_STYLES.DESCONHECIDA;
-  return <span className={`rounded-full px-2 py-1 text-xs font-medium ${classes}`}>{temperature}</span>;
+  return <span className={`chip ${classes}`}>{temperature === "QUENTE" ? "🔥 " : ""}{temperature.charAt(0) + temperature.slice(1).toLowerCase()}</span>;
 }
 
 /** Etapa do processo — etiqueta manual da equipe, separada do status controlado pela IA. */
@@ -48,14 +48,14 @@ const PIPELINE_STAGE_STYLES: Record<string, string> = {
 export function PipelineStageBadge({ stage }: { stage: string | null }) {
   if (!stage) return null;
   const classes = PIPELINE_STAGE_STYLES[stage] ?? "bg-slate-100 text-slate-600";
-  return <span className={`rounded-full px-2 py-1 text-xs font-medium ${classes}`}>{PIPELINE_STAGE_LABELS[stage] ?? stage}</span>;
+  return <span className={`chip ${classes}`}>{PIPELINE_STAGE_LABELS[stage] ?? stage}</span>;
 }
 
 /** Nome de quem está atendendo manualmente agora, como uma etiqueta simples. */
 export function AssigneeBadge({ name }: { name: string | null }) {
   if (!name) return null;
   return (
-    <span className="rounded-full bg-violet-100 px-2 py-1 text-xs font-medium text-violet-700">
+    <span className="chip bg-violet-100 text-violet-700">
       👤 {name}
     </span>
   );

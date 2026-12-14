@@ -17,6 +17,7 @@ const ICONS: Record<string, string> = {
   whatsapp: "M20 11.5a8 8 0 0 1-11.9 7L4 20l1.5-4A8 8 0 1 1 20 11.5Z",
   team: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0",
   key: "M15 7a4 4 0 1 1-3.5 6L4 20.5V17h3v-3h3l1.5-1.5A4 4 0 0 1 15 7Z",
+  pulse: "M3 12h4l3-8 4 16 3-8h4",
   logs: "M5 5h14M5 10h14M5 15h9M5 20h6",
 };
 
@@ -25,7 +26,7 @@ export function NavLinks({ items, orientation = "vertical" }: { items: NavItem[]
   const isActive = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
 
   return (
-    <nav className={orientation === "vertical" ? "flex flex-1 flex-col gap-1 px-3 py-4" : "flex gap-2 overflow-x-auto px-4 pb-3"}>
+    <nav className={orientation === "vertical" ? "flex flex-col gap-1 px-3 py-4" : "flex gap-2 overflow-x-auto px-4 pb-3"}>
       {items.map((item) => {
         const active = isActive(item.href);
         return (

@@ -8,10 +8,12 @@ body {
 }
 
 body {
-  background-color: #f3f6fc;
+  background-color: #f2f5fb;
   background-image:
-    radial-gradient(1100px 500px at 100% -10%, rgba(38, 112, 255, 0.08), transparent 60%),
-    radial-gradient(900px 480px at -10% 110%, rgba(22, 163, 74, 0.07), transparent 60%);
+    radial-gradient(1000px 460px at 100% -10%, rgba(38, 112, 255, 0.10), transparent 60%),
+    radial-gradient(800px 420px at -10% 110%, rgba(22, 163, 74, 0.08), transparent 60%),
+    radial-gradient(rgba(15, 40, 100, 0.07) 1px, transparent 1px);
+  background-size: auto, auto, 22px 22px;
   background-attachment: fixed;
   color: #0f172a;
   -webkit-font-smoothing: antialiased;
@@ -19,7 +21,10 @@ body {
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-slate-200/70 bg-white shadow-card;
+    @apply rounded-2xl border border-white bg-white/95 shadow-card ring-1 ring-slate-900/[0.05] backdrop-blur;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold;
   }
   .select {
     @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-100;
@@ -39,4 +44,28 @@ body {
   .page-sub {
     @apply mt-0.5 text-sm text-slate-500;
   }
+}
+
+/* Tabelas do CRM */
+table thead tr {
+  background: linear-gradient(180deg, #f8fafd, #f1f5fb);
+}
+table thead th {
+  font-size: 11px !important;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: #64748b;
+}
+table tbody tr {
+  transition: background-color 0.15s;
+}
+
+/* Barra de rolagem discreta */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+::selection {
+  background: rgba(38, 112, 255, 0.2);
 }
