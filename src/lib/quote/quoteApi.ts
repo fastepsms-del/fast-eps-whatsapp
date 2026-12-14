@@ -18,9 +18,9 @@ export interface QuoteConfig {
 export function quoteConfig(): QuoteConfig | null {
   const baseUrl = process.env.ORCAMENTO_API_URL?.replace(/\/+$/, "");
   const apiKey = process.env.ORCAMENTO_API_KEY;
-  const startsAt = process.env.ORCAMENTO_INTEGRACAO_INICIO ? new Date(process.env.ORCAMENTO_INTEGRACAO_INICIO) : null;
-  if (!baseUrl || !apiKey || !startsAt || Number.isNaN(startsAt.getTime())) return null;
-  return { baseUrl, apiKey, startsAt };
+  if (!baseUrl || !apiKey) return null;
+  // O "só atendimentos novos" agora vem do marco da IA (AI_ONLY_NEW_SINCE) e quem liga/desliga é o painel (Orçamentos).
+  return { baseUrl, apiKey, startsAt: new Date(0) };
 }
 
 /**
@@ -32,6 +32,7 @@ export function isLeadEligibleForQuote(lead: Pick<Lead, "createdAt" | "humanHand
   const allowList = (process.env.ORCAMENTO_TESTE_TELEFONES ?? "").split(",").map((p) => p.replace(/\D/g, "")).filter(Boolean);
   if (allowList.length > 0) {
     const phone = (lead.phone ?? "").replace(/\D/g, "");
+    if (!phone) return false;
     return allowList.some((allowed) => phone.endsWith(allowed) || allowed.endsWith(phone));
   }
   return true;

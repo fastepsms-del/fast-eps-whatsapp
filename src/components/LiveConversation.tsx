@@ -58,7 +58,7 @@ export function LiveConversation({ leadId, initialMessages }: { leadId: string; 
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="flex h-[60vh] flex-col gap-3 overflow-y-auto rounded-lg border border-slate-200 bg-white p-4"
+      className="flex h-[62vh] flex-col gap-3 overflow-y-auto rounded-2xl border border-slate-200/70 bg-[#eaf0fb] bg-[radial-gradient(circle_at_20%_10%,rgba(38,112,255,0.06),transparent_40%)] p-5 shadow-inner"
     >
       {messages.map((message) => (
         <MessageBubble key={message.id} message={message} />

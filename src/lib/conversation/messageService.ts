@@ -36,6 +36,13 @@ export async function recordMessage(leadId: string, input: RecordMessageInput): 
     });
 }
 
+/** Nota interna da equipe na conversa (ex: orçamento de teste). Nunca é enviada ao cliente nem vai para o histórico da IA. */
+export async function recordInternalNote(leadId: string, text: string): Promise<Message> {
+    return prisma.message.create({
+          data: { leadId, direction: "OUTBOUND", type: "SYSTEM", status: "SENT", content: text.slice(0, 3000), isAutomated: true },
+    });
+}
+
 export async function setMessageIntent(messageId: string, intent: MessageIntent): Promise<void> {
     await prisma.message.update({ where: { id: messageId }, data: { intent } });
 }
@@ -63,6 +70,7 @@ export function buildChatHistory(
     const chat: Content[] = [];
 
   for (const msg of messages) {
+        if (msg.type === "SYSTEM") continue; // nota interna da equipe
         // Saudação/ausência automática do WhatsApp Business não é voz da IA nem da equipe: fora do histórico,
         // senão o modelo imita o estilo de mensagem automática.
         if (msg.direction === "OUTBOUND" && isAutomatedMessage(msg.content)) continue;
@@ -95,6 +103,7 @@ export function buildChatHistory(
   const openingTexts: string[] = [];
   for (const msg of messages) {
         if (msg.direction === "INBOUND") break;
+        if (msg.type === "SYSTEM") continue;
         if (!msg.isAutomated && msg.content) openingTexts.push(msg.content);
   }
   if (openingTexts.length > 0 && chat.length > 0) {

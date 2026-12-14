@@ -8,7 +8,10 @@ import { buildSystemPrompt } from "./systemPrompt";
 import { sanitizeReply } from "./sanitizeReply";
 import { checkSimpleQuote, isLeadEligibleForQuote, requestQuote } from "@/lib/quote/quoteApi";
 import { getKnowledgeBase } from "@/lib/config/knowledgeService";
-import { buildChatHistory, getRecentMessages, setMessageIntent } from "@/lib/conversation/messageService";
+import { buildChatHistory, getRecentMessages, recordInternalNote, setMessageIntent } from "@/lib/conversation/messageService";
+import { getQuoteSettings } from "@/lib/quote/quoteSettings";
+import { recordQuoteRequest } from "@/lib/quote/quoteLog";
+import { getNewLeadsOnlySince } from "@/lib/aiSwitch";
 import { applyHumanHandoff, applyLeadStatus, applyLeadUpdate, getLeadById } from "@/lib/leads/leadService";
 import { logEvent } from "@/lib/logger";
 
@@ -36,7 +39,9 @@ export async function processInboundTurn(
   ): Promise<ProcessTurnResult> {
     const knowledgeBase = await getKnowledgeBase();
     // Orçamento automático só em atendimento novo e com a integração ligada; fora disso a ferramenta nem existe para a IA.
-    const quoteEnabled = isLeadEligibleForQuote(lead);
+    const quoteSettings = await getQuoteSettings();
+    const newOnlySince = await getNewLeadsOnlySince();
+    const quoteEnabled = quoteSettings.auto && isLeadEligibleForQuote(lead) && (!newOnlySince || lead.createdAt >= newOnlySince);
     const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled });
 
   const history = await getRecentMessages(lead.id);
@@ -92,6 +97,8 @@ interface ExecuteToolsCallbacks {
     onQuote?: (urlPublica: string | null) => void;
     /** Pedido manual de um atendente (botão "Enviar orçamento"): ignora a regra de "atendimento novo". */
     quoteBypass?: boolean;
+    /** Força o modo de teste (true) ou real (false) nesta chamada; sem valor vale a chave "Modo teste" do painel. */
+    quoteTest?: boolean;
 }
 
 async function executeFunctionCalls(
@@ -140,16 +147,42 @@ async function executeFunctionCalls(
                                       }));
                                       break;
                             }
+                            const quoteItems = Array.isArray(typedArgs.itens) ? typedArgs.itens : [];
+                            const testMode = callbacks.quoteTest ?? (await getQuoteSettings()).test;
+                            const summary = `${typedArgs.nome}${typedArgs.cidade ? ` · ${typedArgs.cidade}` : ""} · ` +
+                                      quoteItems.map((i) => `${i.modelo ?? `${i.largura_cm}x${i.altura_cm}cm`} ${i.metragem_linear}m`).join(", ") +
+                                      (typedArgs.precisa_instalacao ? " · com instalação" : "");
                             const result = await requestQuote({
                                       lead,
                                       nome: typedArgs.nome,
                                       cidade: typedArgs.cidade,
                                       endereco: typedArgs.endereco,
-                                      itens: Array.isArray(typedArgs.itens) ? typedArgs.itens : [],
+                                      itens: quoteItems,
                                       observacoes: typedArgs.observacoes,
                                       bypassEligibility: callbacks.quoteBypass,
+                                      testMode,
                             });
-                            if (result.ok) {
+                            await recordQuoteRequest({
+                                      leadId: lead.id,
+                                      test: testMode,
+                                      ok: result.ok,
+                                      apiId: result.ok ? result.id : null,
+                                      url: result.ok ? result.urlPublica : null,
+                                      summary,
+                                      error: result.ok ? null : `${result.kind}: ${result.message}`,
+                            });
+                            if (result.ok && testMode) {
+                                      callbacks.onQuote?.(result.urlPublica);
+                                      await recordInternalNote(
+                                                lead.id,
+                                                `🧪 ORÇAMENTO DE TESTE (não enviado ao cliente)\n${summary}\nLink para conferir: ${result.urlPublica ?? "(sem link)"}`,
+                                      );
+                                      await applyLeadUpdate(lead.id, { name: typedArgs.nome, city: typedArgs.cidade, productInterest: "MOLDURA_EPS", wantsQuote: true });
+                                      results.push(functionResponsePart(call, {
+                                                status: "ok_teste",
+                                                instrucao: "NÃO envie link nem valores ao cliente. Diga, curto e natural, que já anotou tudo e que o orçamento chega em instantes pela equipe.",
+                                      }));
+                            } else if (result.ok) {
                                       callbacks.onQuote?.(result.urlPublica);
                                       await applyLeadUpdate(lead.id, {
                                                 name: typedArgs.nome,
@@ -159,6 +192,7 @@ async function executeFunctionCalls(
                                                 notes: `Orçamento ${result.id} solicitado pela IA${result.urlPublica ? `: ${result.urlPublica}` : ""}`,
                                       });
                                       await applyLeadStatus(lead.id, { status: "ORCAMENTO_SOLICITADO" });
+                                      await recordInternalNote(lead.id, `✅ Orçamento enviado ao cliente pela IA\n${summary}\nLink: ${result.urlPublica ?? "(sem link)"}`);
                                       results.push(functionResponsePart(call, {
                                                 status: "ok",
                                                 url_publica: result.urlPublica,
@@ -236,7 +270,8 @@ function functionResponsePart(call: FunctionCall, response: Record<string, unkno
  * Botão "Enviar orçamento" do painel: a IA lê a conversa inteira, solicita o orçamento ao sistema com o que já foi combinado e
  * escreve a mensagem para o cliente (com o link, se deu certo; ou a pergunta do que faltou; ou o aviso de que a equipe assume).
  */
-export async function runQuoteFromConversation(lead: Lead): Promise<{ replyText: string; quoteSent: boolean }> {
+export async function runQuoteFromConversation(lead: Lead, options: { test?: boolean } = {}): Promise<{ replyText: string; quoteSent: boolean; test: boolean }> {
+  const test = options.test ?? (await getQuoteSettings()).test;
   const knowledgeBase = await getKnowledgeBase();
   const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled: true });
   const contents = buildChatHistory(await getRecentMessages(lead.id));
@@ -272,6 +307,7 @@ export async function runQuoteFromConversation(lead: Lead): Promise<{ replyText:
       onIntent: () => undefined,
       onQuote: () => (quoteSent = true),
       quoteBypass: true,
+      quoteTest: test,
     });
     const modelTurn: Content = first.candidates?.[0]?.content ?? { role: "model", parts: calls.map((call) => ({ functionCall: call })) };
     const second = await generateContentResilient({
@@ -281,7 +317,7 @@ export async function runQuoteFromConversation(lead: Lead): Promise<{ replyText:
     replyText = sanitizeReply(second.text ?? "") || replyText;
   }
   if (!replyText) throw new Error("IA não retornou texto de resposta");
-  return { replyText, quoteSent };
+  return { replyText, quoteSent, test };
 }
 
 /** A IA já perguntou a cidade/local da obra nas últimas mensagens? Evita travar a transferência num cliente que não responde. */

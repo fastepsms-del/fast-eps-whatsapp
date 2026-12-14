@@ -114,7 +114,7 @@ export default function WhatsAppConnectPage() {
       <button
         onClick={startLogin}
         disabled={!sdkReady}
-        className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+        className="btn-primary disabled:opacity-50"
       >
         {sdkReady ? "Conectar WhatsApp" : "Carregando..."}
       </button>

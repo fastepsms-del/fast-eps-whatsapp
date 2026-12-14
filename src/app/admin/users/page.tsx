@@ -29,7 +29,7 @@ export default async function UsersPage({ searchParams }: { searchParams: { noti
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-lg font-semibold text-slate-800">Atendentes</h1>
+        <h1 className="page-title">Atendentes</h1>
         <p className="text-sm text-slate-500">
           Cada pessoa da equipe entra com o próprio login. Atendentes veem só os leads e as conversas; administradores
           veem e configuram tudo. O login-mestre das variáveis de ambiente continua funcionando como administrador.
@@ -56,7 +56,7 @@ export default async function UsersPage({ searchParams }: { searchParams: { noti
       )}
 
       {!tableMissing && (
-        <form action="/api/admin/users" method="POST" className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
+        <form action="/api/admin/users" method="POST" className="grid grid-cols-1 gap-3 card p-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
           <label className="flex flex-col text-sm text-slate-600">
             <span className="mb-1">Nome</span>
             <input name="displayName" required placeholder="ex: Caio" className="select" />
@@ -76,14 +76,14 @@ export default async function UsersPage({ searchParams }: { searchParams: { noti
               <option value="ADMIN">Administrador</option>
             </select>
           </label>
-          <button type="submit" className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
+          <button type="submit" className="btn-primary">
             Criar
           </button>
         </form>
       )}
 
       {users.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <div className="overflow-x-auto card">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>

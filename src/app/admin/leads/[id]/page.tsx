@@ -15,6 +15,20 @@ import { MediaSendForm } from "@/components/MediaSendForm";
 import { CONVERSATION_MESSAGE_LIMIT, toClientMessage } from "@/lib/conversation/clientMessage";
 import { MAX_MEDIA_BYTES } from "@/lib/conversation/mediaLimits";
 import { quoteConfig } from "@/lib/quote/quoteApi";
+import { listQuotesForLead } from "@/lib/quote/quoteLog";
+import { CLOSER_BY_PRODUCT, SDR_NAME } from "@/lib/leads/leadService";
+import { AudioRecorder } from "@/components/AudioRecorder";
+
+const SOURCE_LABELS: Record<string, string> = {
+  DESCONHECIDA: "Não identificada",
+  TRAFEGO_PAGO: "Tráfego pago (anúncio)",
+  GOOGLE: "Google",
+  INSTAGRAM: "Instagram",
+  FACEBOOK: "Facebook",
+  INDICACAO: "Indicação",
+  ORGANICO: "Orgânico",
+  OUTRO: "Outro",
+};
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +44,8 @@ const NOTICES: Record<string, string> = {
   ia_respondeu_agora: "A IA respondeu o cliente. A mensagem aparece na conversa.",
   orcamento_enviado: "Orçamento solicitado ao sistema e enviado ao cliente.",
   orcamento_nao_enviado: "A IA não enviou o orçamento: faltou algum dado (ela perguntou ao cliente) ou o pedido não é simples e foi para a equipe. Veja a conversa.",
+  orcamento_teste_ok: "Orçamento de teste gerado. O link está na nota interna da conversa (o cliente não recebeu nada).",
+  orcamento_teste_sem: "A IA não gerou o orçamento de teste (faltou dado ou pedido complexo). Veja a nota interna na conversa.",
   orcamento_indisponivel: "Integração de orçamento não está configurada.",
   ia_pausada: "Atendimento reativado, mas a IA está pausada no painel, então ela ainda não respondeu.",
 };
@@ -50,7 +66,7 @@ export default async function LeadDetailPage({
     take: CONVERSATION_MESSAGE_LIMIT,
   });
   const messages = recentMessages.reverse().map(toClientMessage);
-  const awaitingReply = !lead.humanHandoff && recentMessages.at(-1)?.direction === "INBOUND";
+  const awaitingReply = !lead.humanHandoff && recentMessages.find((m) => m.type !== "SYSTEM")?.direction === "INBOUND";
   const notice = searchParams.notice ? NOTICES[searchParams.notice] : undefined;
 
   const displayName = lead.name ?? lead.profileName ?? lead.phone;
@@ -61,95 +77,137 @@ export default async function LeadDetailPage({
     .join("")
     .toUpperCase();
 
+  const quotes = await listQuotesForLead(lead.id);
+  const suggestedCloser = CLOSER_BY_PRODUCT[lead.productInterest];
+  const quotesOn = quoteConfig() !== null;
+  const goodNotices = ["ia_respondeu", "ia_respondeu_agora", "orcamento_enviado", "orcamento_teste_ok"];
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="lg:col-span-2">
-        <Link href="/admin/leads" className="mb-2 inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-600">
+        <Link href="/admin/leads" className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-brand-600">
           ← Voltar para leads
         </Link>
-        <div className="mb-3 flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700">
+        <div className="card mb-4 flex items-center gap-4 p-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-700 text-sm font-bold text-white shadow-md shadow-brand-600/30">
             {initials || "?"}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg font-semibold text-slate-800">{displayName}</h1>
+            <h1 className="truncate text-lg font-bold text-slate-900">{displayName}</h1>
             <p className="text-xs text-slate-400">{lead.phone}</p>
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-1">
-            <StatusBadge status={lead.status} handoff={lead.humanHandoff} />
-            <TemperatureBadge temperature={lead.temperature} />
-            <PipelineStageBadge stage={lead.pipelineStage} />
-            <AssigneeBadge name={lead.assignedToName} />
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <StatusBadge status={lead.status} handoff={lead.humanHandoff} />
+              <TemperatureBadge temperature={lead.temperature} />
+              <PipelineStageBadge stage={lead.pipelineStage} />
+              <AssigneeBadge name={lead.assignedToName} />
+            </div>
           </div>
         </div>
 
         {notice && (
-          <p
-            className={`mb-2 rounded-md px-3 py-2 text-sm ${
-              searchParams.notice === "ia_respondeu" || searchParams.notice === "ia_respondeu_agora" || searchParams.notice === "orcamento_enviado" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
-            }`}
-          >
+          <p className={`mb-3 rounded-xl px-4 py-2.5 text-sm ${goodNotices.includes(searchParams.notice ?? "") ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
             {notice}
             {searchParams.notice === "falha_envio" && searchParams.detail ? ` (${searchParams.detail})` : ""}
           </p>
         )}
 
         <LiveConversation leadId={lead.id} initialMessages={messages} />
-        <form
-          action={`/api/admin/leads/${lead.id}/reply-now`}
-          method="POST"
-          className={`mt-2 flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm ${
-            awaitingReply ? "border-amber-200 bg-amber-50 text-amber-800" : "border-slate-200 bg-white text-slate-600"
-          }`}
-        >
-          <span>
-            {awaitingReply
-              ? "O cliente está aguardando resposta."
-              : "A IA lê a conversa e responde de novo a última pergunta ou dá o próximo passo, conforme o contexto."}
-          </span>
-          <button
-            type="submit"
-            className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium text-white ${awaitingReply ? "bg-amber-600 hover:bg-amber-700" : "bg-slate-700 hover:bg-slate-800"}`}
-          >
-            {awaitingReply ? "IA responder agora" : "IA responder de novo"}
-          </button>
-        </form>
 
-        <form action={`/api/admin/leads/${lead.id}/send`} method="POST" className="mt-3 flex gap-2">
-          <input
-            name="message"
-            required
-            placeholder="Responder manualmente ao cliente..."
-            className="select flex-1"
-          />
-          <button type="submit" className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
-            Enviar
-          </button>
-        </form>
-        {quoteConfig() && (
-          <form
-            action={`/api/admin/leads/${lead.id}/send-quote`}
-            method="POST"
-            className="mt-2 flex items-center justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
-          >
-            <span>A IA lê a conversa, solicita o orçamento ao sistema e envia a proposta ao cliente.</span>
-            <button type="submit" className="shrink-0 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">
-              Enviar orçamento
+        <div className="card mt-3 flex flex-col gap-3 p-4">
+          <form action={`/api/admin/leads/${lead.id}/send`} method="POST" className="flex gap-2">
+            <input name="message" required placeholder="Responder manualmente ao cliente..." className="select flex-1" />
+            <button type="submit" className="btn-primary">
+              Enviar
             </button>
           </form>
-        )}
-        <MediaSendForm leadId={lead.id} />
-        {!lead.humanHandoff && (
-          <p className="mt-1 text-xs text-slate-400">
-            Enviar aqui pausa a IA automaticamente para este lead — só o humano responde até alguém clicar em
-            &quot;Reativar atendimento automático&quot;.
-          </p>
-        )}
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+            <MediaSendForm leadId={lead.id} />
+            <AudioRecorder leadId={lead.id} />
+          </div>
+          {!lead.humanHandoff && (
+            <p className="text-xs text-slate-400">
+              Enviar aqui pausa a IA neste lead: só o humano responde até alguém clicar em &quot;Reativar atendimento automático&quot;.
+            </p>
+          )}
+        </div>
+
+        <div className="card mt-3 p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-800">⚡ Ações da IA</h2>
+            <span className="text-xs text-slate-400">{awaitingReply ? "O cliente está aguardando resposta." : "A IA lê a conversa e decide o próximo passo."}</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <form action={`/api/admin/leads/${lead.id}/reply-now`} method="POST">
+              <button type="submit" className={awaitingReply ? "btn-accent" : "btn-ghost"}>
+                {awaitingReply ? "IA responder agora" : "IA responder de novo"}
+              </button>
+            </form>
+            {quotesOn && (
+              <>
+                <form action={`/api/admin/leads/${lead.id}/send-quote`} method="POST">
+                  <input type="hidden" name="mode" value="real" />
+                  <button type="submit" className="btn-primary" title="A IA monta o pedido, o sistema calcula e o link vai para o cliente">
+                    Enviar orçamento ao cliente
+                  </button>
+                </form>
+                <form action={`/api/admin/leads/${lead.id}/send-quote`} method="POST">
+                  <input type="hidden" name="mode" value="test" />
+                  <button type="submit" className="btn-ghost" title="Gera o orçamento mas NÃO envia ao cliente: o link fica numa nota interna aqui na conversa">
+                    🧪 Gerar orçamento de teste (interno)
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="flex flex-col gap-4">
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <h2 className="mb-3 text-sm font-semibold text-slate-700">Dados do lead</h2>
+        <div className="card p-5">
+          <h2 className="mb-3 text-sm font-bold text-slate-800">Equipe neste lead</h2>
+          <dl className="space-y-2 text-sm">
+            <div className="flex items-center justify-between">
+              <dt className="text-slate-500">SDR</dt>
+              <dd className="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-semibold text-sky-700">{SDR_NAME}</dd>
+            </div>
+            <div className="flex items-center justify-between">
+              <dt className="text-slate-500">Closer</dt>
+              <dd className="rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-700">
+                {lead.assignedToName ?? suggestedCloser ?? "a definir"}
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-3 text-xs text-slate-400">Molduras vão para o Tony Wesley; painel monolítico e sistema construtivo, para o Gilmar Franco Martins.</p>
+        </div>
+
+        <div className="card p-5">
+          <h2 className="mb-3 text-sm font-bold text-slate-800">Orçamentos da IA</h2>
+          {quotes.length === 0 ? (
+            <p className="text-sm text-slate-400">Nenhum orçamento solicitado ainda.</p>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {quotes.map((q) => (
+                <li key={q.id} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${q.test ? "bg-amber-100 text-amber-700" : q.ok ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
+                      {q.test ? "teste" : q.ok ? "enviado" : "falhou"}
+                    </span>
+                    <span className="text-[10px] text-slate-400">{q.createdAt.toLocaleString("pt-BR", { timeZone: "America/Campo_Grande" })}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">{q.summary}</p>
+                  {q.url && (
+                    <a href={q.url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-semibold text-brand-600 hover:underline">
+                      Abrir orçamento →
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="card p-5">
+          <h2 className="mb-3 text-sm font-bold text-slate-800">Dados do lead</h2>
           <form action={`/api/admin/leads/${lead.id}/update`} method="POST" className="flex flex-col gap-3 text-sm">
             <LabeledInput label="Nome" name="name" defaultValue={lead.name ?? ""} />
             <LabeledInput label="Cidade" name="city" defaultValue={lead.city ?? ""} />
@@ -158,7 +216,7 @@ export default async function LeadDetailPage({
             <LabeledInput label="Quantidade" name="quantity" defaultValue={lead.quantity ?? ""} />
             <LabeledInput label="Medidas" name="measurements" defaultValue={lead.measurements ?? ""} />
             <LabeledInput label="Previsão da obra" name="desiredDate" defaultValue={lead.desiredDate ?? ""} />
-            <LabeledInput label="Atendido por (nome)" name="assignedToName" defaultValue={lead.assignedToName ?? ""} />
+            <LabeledInput label="Closer / atendido por" name="assignedToName" defaultValue={lead.assignedToName ?? ""} />
             <LabeledSelect
               label="Etapa do processo"
               name="pipelineStage"
@@ -172,15 +230,15 @@ export default async function LeadDetailPage({
               Pausar follow-up automático
             </label>
             <textarea name="notes" defaultValue={lead.notes ?? ""} placeholder="Observações internas" className="select" rows={3} />
-            <button type="submit" className="rounded-md bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-900">
+            <button type="submit" className="btn-primary w-full">
               Salvar
             </button>
           </form>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">
-          <h2 className="mb-2 text-sm font-semibold text-slate-700">Origem &amp; qualificação</h2>
-          <p>Origem: {lead.source}</p>
+        <div className="card p-5 text-sm text-slate-600">
+          <h2 className="mb-2 text-sm font-bold text-slate-800">Origem &amp; qualificação</h2>
+          <p>Origem: {SOURCE_LABELS[lead.source] ?? lead.source}</p>
           <p>Temperatura: {lead.temperature}</p>
           <p>Possui projeto: {lead.hasProject === null ? "não informado" : lead.hasProject ? "sim" : "não"}</p>
           <p>Já enviou foto: {lead.hasPhoto ? "sim" : "não"}</p>
@@ -188,18 +246,18 @@ export default async function LeadDetailPage({
         </div>
 
         {lead.humanHandoff ? (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-            <p className="mb-2 font-medium">Motivo da transferência</p>
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
+            <p className="mb-2 font-semibold">Motivo da transferência</p>
             <p className="mb-3">{lead.humanHandoffReason ?? "—"} ({lead.humanHandoffCategory ?? "—"})</p>
             <form action={`/api/admin/leads/${lead.id}/reactivate`} method="POST">
-              <button type="submit" className="w-full rounded-md bg-amber-600 py-2 text-sm font-medium text-white hover:bg-amber-700">
+              <button type="submit" className="btn-accent w-full">
                 Reativar atendimento automático
               </button>
             </form>
           </div>
         ) : (
-          <form action={`/api/admin/leads/${lead.id}/handoff`} method="POST" className="rounded-lg border border-slate-200 bg-white p-4">
-            <button type="submit" className="w-full rounded-md border border-amber-300 py-2 text-sm font-medium text-amber-700 hover:bg-amber-50">
+          <form action={`/api/admin/leads/${lead.id}/handoff`} method="POST" className="card p-4">
+            <button type="submit" className="btn-ghost w-full border-amber-300 text-amber-700 hover:bg-amber-50">
               Transferir para atendimento humano
             </button>
           </form>

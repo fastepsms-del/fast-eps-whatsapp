@@ -13,9 +13,9 @@ export function MediaSendForm({ leadId }: { leadId: string }) {
       action={`/api/admin/leads/${leadId}/send-media`}
       method="POST"
       encType="multipart/form-data"
-      className="mt-2 flex flex-wrap items-center gap-2"
+      className="flex flex-wrap items-center gap-2"
     >
-      <label className="cursor-pointer rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50">
+      <label className="cursor-pointer btn-ghost">
         📎 Anexar arquivo
         <input
           type="file"
@@ -39,7 +39,7 @@ export function MediaSendForm({ leadId }: { leadId: string }) {
       <button
         type="submit"
         disabled={!fileName || Boolean(error)}
-        className="rounded-md bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-900 disabled:opacity-40"
+        className="btn-primary disabled:opacity-40"
       >
         Enviar arquivo
       </button>

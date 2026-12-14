@@ -20,7 +20,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-lg font-semibold text-slate-800">Base de conhecimento da Fast EPS</h1>
+        <h1 className="page-title">Base de conhecimento da Fast EPS</h1>
         <p className="text-sm text-slate-500">
           Estas informações alimentam o prompt da IA em tempo real — qualquer alteração aqui vale para a próxima
           mensagem recebida, sem precisar reimplantar o sistema. Campos deixados em branco continuam sinalizando
@@ -42,7 +42,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
         <TextAreaField label="Aviso: nunca inventar" name="disclaimerNoInvent" defaultValue={kb.COMPANY_INFO.disclaimerNoInvent} />
       </Section>
 
-      <div className="rounded-lg border border-slate-200 bg-white p-4">
+      <div className="card p-4">
         <h2 className="mb-2 text-sm font-semibold text-slate-700">Produtos (molduras / painel monolítico)</h2>
         <ProductsEditor initialProducts={kb.PRODUCTS} />
       </div>
@@ -154,11 +154,11 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
 
 function Section({ title, sectionKey, children }: { title: string; sectionKey: string; children: React.ReactNode }) {
   return (
-    <form action={`/api/admin/config/${sectionKey}`} method="POST" className="rounded-lg border border-slate-200 bg-white p-4">
+    <form action={`/api/admin/config/${sectionKey}`} method="POST" className="card p-4">
       <h2 className="mb-3 text-sm font-semibold text-slate-700">{title}</h2>
       <div className="flex flex-col gap-3">{children}</div>
       <div className="mt-3 flex justify-end">
-        <button type="submit" className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
+        <button type="submit" className="btn-primary">
           Salvar seção
         </button>
       </div>

@@ -109,3 +109,24 @@ export async function getMessagesPerDay(days = 14): Promise<DailyPoint[]> {
 
   return Array.from(byDay.entries()).map(([date, { a, b }]) => ({ date, a, b }));
 }
+
+const SOURCE_LABELS: Record<string, string> = {
+  DESCONHECIDA: "Não identificada",
+  TRAFEGO_PAGO: "Tráfego pago",
+  GOOGLE: "Google",
+  INSTAGRAM: "Instagram",
+  FACEBOOK: "Facebook",
+  INDICACAO: "Indicação",
+  ORGANICO: "Orgânico",
+  OUTRO: "Outro",
+};
+
+export async function getSourceCounts(): Promise<Array<{ label: string; value: number }>> {
+  const rows = await prisma.lead.groupBy({ by: ["source"], _count: { _all: true } });
+  return rows.map((r) => ({ label: SOURCE_LABELS[r.source] ?? r.source, value: r._count._all })).sort((a, b) => b.value - a.value);
+}
+
+export async function getCloserCounts(): Promise<Array<{ label: string; value: number }>> {
+  const rows = await prisma.lead.groupBy({ by: ["assignedToName"], _count: { _all: true }, where: { assignedToName: { not: null } } });
+  return rows.map((r) => ({ label: r.assignedToName ?? "—", value: r._count._all })).sort((a, b) => b.value - a.value);
+}

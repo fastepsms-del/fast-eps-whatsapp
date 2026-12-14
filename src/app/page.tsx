@@ -8,7 +8,7 @@ export default function HomePage() {
         Este serviço expõe o webhook do WhatsApp em <code>/api/webhook/whatsapp</code> e o painel
         administrativo em <code>/admin</code>.
       </p>
-      <Link href="/admin" className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
+      <Link href="/admin" className="btn-primary">
         Acessar painel administrativo
       </Link>
     </main>

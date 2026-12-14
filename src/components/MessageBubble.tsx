@@ -16,7 +16,39 @@ const SENT_MEDIA_LABELS: Record<string, string> = {
   DOCUMENT: "📎 Arquivo enviado",
 };
 
+/** Transforma links em texto em links clicáveis (notas internas com o orçamento). */
+function Linkified({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(https?:\/\/\S+)/g).map((part, i) =>
+        /^https?:\/\//.test(part) ? (
+          <a key={i} href={part} target="_blank" rel="noreferrer" className="break-all font-semibold text-brand-700 underline">
+            {part}
+          </a>
+        ) : (
+          <span key={i}>{part}</span>
+        ),
+      )}
+    </>
+  );
+}
+
 export function MessageBubble({ message }: { message: ClientMessage }) {
+  if (message.type === "SYSTEM") {
+    return (
+      <div className="self-center">
+        <div className="max-w-[560px] rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 shadow-sm">
+          <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-600">
+            🔒 Nota interna · só a equipe vê
+          </div>
+          <div className="whitespace-pre-wrap">
+            <Linkified text={message.content ?? ""} />
+          </div>
+          <div className="mt-1 text-[10px] text-amber-600/80">{formatDateTime(message.createdAt)}</div>
+        </div>
+      </div>
+    );
+  }
   const inbound = message.direction === "INBOUND";
   const mediaUrl = message.hasMedia ? `/api/admin/media/${message.id}` : null;
   const sentLabel = !message.hasMedia ? SENT_MEDIA_LABELS[message.type] : undefined;
@@ -24,8 +56,10 @@ export function MessageBubble({ message }: { message: ClientMessage }) {
 
   return (
     <div
-      className={`max-w-[75%] rounded-lg px-3 py-2 text-sm ${
-        inbound ? "self-start bg-slate-100 text-slate-800" : "self-end bg-brand-600 text-white"
+      className={`max-w-[75%] rounded-2xl px-3.5 py-2 text-sm shadow-sm ${
+        inbound
+          ? "self-start rounded-bl-md border border-slate-200/70 bg-white text-slate-800"
+          : "self-end rounded-br-md bg-gradient-to-br from-brand-500 to-brand-700 text-white"
       }`}
     >
       {mediaUrl && message.type === "IMAGE" && (

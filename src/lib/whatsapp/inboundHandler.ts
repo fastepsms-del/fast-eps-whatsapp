@@ -67,6 +67,9 @@ export async function handleInboundMessage(message: Parameters<typeof mapInbound
   if (priorConversationAt && lead.createdAt > priorConversationAt) {
     lead = await prisma.lead.update({ where: { id: lead.id }, data: { createdAt: priorConversationAt } });
   }
+  if (message.adSource && lead.source === "DESCONHECIDA") {
+    lead = await prisma.lead.update({ where: { id: lead.id }, data: { source: message.adSource } });
+  }
   await touchLeadInbound(lead.id);
 
   const mapped = await mapInboundMessage(message);
@@ -120,7 +123,7 @@ export async function handleInboundMessage(message: Parameters<typeof mapInbound
   // Espera a rajada acabar e só a última dispara a resposta, senão cada mensagem gera uma resposta.
   await new Promise((resolve) => setTimeout(resolve, BURST_WAIT_MS));
   const newer = await prisma.message.findFirst({
-    where: { leadId: lead.id, createdAt: { gt: inboundMessage.createdAt }, direction: { in: ["INBOUND", "OUTBOUND"] } },
+    where: { leadId: lead.id, createdAt: { gt: inboundMessage.createdAt }, type: { not: "SYSTEM" } },
     select: { id: true, direction: true },
   });
   if (newer) {

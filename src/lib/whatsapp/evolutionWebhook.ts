@@ -60,11 +60,24 @@ function unwrap(message: Record<string, any> | undefined): Record<string, any> {
  * para baixar o arquivo. Retorna null para eventos que não são mensagens do
  * cliente (reações, protocolo, enquetes etc).
  */
+/** Mensagem que chegou de um anúncio "clique para WhatsApp" traz externalAdReply: dá para saber que veio de tráfego pago. */
+function detectAdSource(data: EvolutionMessageData): { adSource?: "TRAFEGO_PAGO" | "INSTAGRAM" | "FACEBOOK" } {
+  try {
+    const raw = JSON.stringify(data.message ?? {});
+    if (!raw.includes("externalAdReply")) return {};
+    if (/instagram\.com/i.test(raw)) return { adSource: "INSTAGRAM" };
+    if (/facebook\.com|fb\.me|fb\.watch/i.test(raw)) return { adSource: "FACEBOOK" };
+    return { adSource: "TRAFEGO_PAGO" };
+  } catch {
+    return {};
+  }
+}
+
 export function toInboundMessage(data: EvolutionMessageData, phone: string): WhatsAppInboundMessage | null {
   const id = data.key?.id;
   if (!id) return null;
   const msg = unwrap(data.message);
-  const base = { id, from: phone, timestamp: String(data.messageTimestamp ?? "") };
+  const base = { id, from: phone, timestamp: String(data.messageTimestamp ?? ""), ...detectAdSource(data) };
 
   const text = msg.conversation ?? msg.extendedTextMessage?.text;
   if (typeof text === "string") return { ...base, type: "text", text: { body: text } };

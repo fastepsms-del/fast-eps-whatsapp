@@ -8,10 +8,35 @@ body {
 }
 
 body {
-  background-color: #f4f6fb;
-  color: #111827;
+  background-color: #f3f6fc;
+  background-image:
+    radial-gradient(1100px 500px at 100% -10%, rgba(38, 112, 255, 0.08), transparent 60%),
+    radial-gradient(900px 480px at -10% 110%, rgba(255, 106, 26, 0.06), transparent 60%);
+  background-attachment: fixed;
+  color: #0f172a;
+  -webkit-font-smoothing: antialiased;
 }
 
-.select {
-  @apply rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500;
+@layer components {
+  .card {
+    @apply rounded-2xl border border-slate-200/70 bg-white shadow-card;
+  }
+  .select {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-100;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-brand-500 to-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-brand-600/30 transition hover:from-brand-600 hover:to-brand-700;
+  }
+  .btn-accent {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-accent-400 to-accent-500 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-accent-500/30 transition hover:from-accent-500 hover:to-accent-600;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50;
+  }
+  .page-title {
+    @apply text-2xl font-bold tracking-tight text-slate-900;
+  }
+  .page-sub {
+    @apply mt-0.5 text-sm text-slate-500;
+  }
 }

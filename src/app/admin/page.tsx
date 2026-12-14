@@ -4,7 +4,10 @@ import {
   getProductInterestCounts,
   getTemperatureCounts,
   getMessagesPerDay,
+  getSourceCounts,
+  getCloserCounts,
 } from "@/lib/analytics/dashboardStats";
+import { getQuoteStats } from "@/lib/quote/quoteLog";
 import { StatTile } from "@/components/charts/StatTile";
 import { HorizontalBarChart } from "@/components/charts/HorizontalBarChart";
 import { DualLineChart } from "@/components/charts/DualLineChart";
@@ -21,19 +24,22 @@ function weekOverWeekHint(current: number, previous: number): string {
 }
 
 export default async function AdminDashboardPage() {
-  const [kpis, statusCounts, productCounts, temperatureCounts, messagesPerDay] = await Promise.all([
+  const [kpis, statusCounts, productCounts, temperatureCounts, messagesPerDay, sourceCounts, closerCounts, quoteStats] = await Promise.all([
     getDashboardKpis(),
     getLeadStatusCounts(),
     getProductInterestCounts(),
     getTemperatureCounts(),
     getMessagesPerDay(14),
+    getSourceCounts(),
+    getCloserCounts(),
+    getQuoteStats(),
   ]);
 
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-lg font-semibold text-slate-800">Painel geral</h1>
-        <p className="text-sm text-slate-500">Visão consolidada do funil de atendimento da Fast EPS.</p>
+        <h1 className="page-title">Painel geral</h1>
+        <p className="page-sub">Visão consolidada do funil de atendimento da Fast EPS.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -52,25 +58,43 @@ export default async function AdminDashboardPage() {
         <StatTile label="Convertidos no mês" value={kpis.convertedThisMonth} tone="good" />
       </div>
 
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatTile label="Pedidos de orçamento (IA)" value={quoteStats.requests} />
+        <StatTile label="Orçamentos enviados" value={quoteStats.generated} tone="good" />
+        <StatTile label="Orçamentos de teste" value={quoteStats.tests} />
+        <StatTile label="Pessoas c/ pedido" value={quoteStats.people} />
+      </div>
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <h2 className="mb-3 text-sm font-semibold text-slate-700">Mensagens por dia (últimos 14 dias)</h2>
+        <div className="card p-4">
+          <h2 className="mb-3 text-sm font-bold text-slate-800">Mensagens por dia (últimos 14 dias)</h2>
           <DualLineChart data={messagesPerDay} labelA="Recebidas" labelB="Enviadas" colorA="#2a78d6" colorB="#eb6834" />
         </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <h2 className="mb-3 text-sm font-semibold text-slate-700">Leads por status</h2>
+        <div className="card p-4">
+          <h2 className="mb-3 text-sm font-bold text-slate-800">Leads por status</h2>
           <HorizontalBarChart data={statusCounts} color="#2a78d6" />
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <h2 className="mb-3 text-sm font-semibold text-slate-700">Interesse por produto</h2>
+        <div className="card p-4">
+          <h2 className="mb-3 text-sm font-bold text-slate-800">Interesse por produto</h2>
           <HorizontalBarChart data={productCounts} color="#eb6834" />
         </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <h2 className="mb-3 text-sm font-semibold text-slate-700">Temperatura dos leads</h2>
+        <div className="card p-4">
+          <h2 className="mb-3 text-sm font-bold text-slate-800">Temperatura dos leads</h2>
           <HorizontalBarChart data={temperatureCounts} color="#1baf7a" />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="card p-4">
+          <h2 className="mb-3 text-sm font-bold text-slate-800">De onde vêm os leads</h2>
+          <HorizontalBarChart data={sourceCounts} color="#2670ff" />
+        </div>
+        <div className="card p-4">
+          <h2 className="mb-3 text-sm font-bold text-slate-800">Leads por closer</h2>
+          <HorizontalBarChart data={closerCounts} color="#ff6a1a" />
         </div>
       </div>
     </div>

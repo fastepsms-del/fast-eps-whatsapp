@@ -5,6 +5,7 @@ import { quoteConfig } from "@/lib/quote/quoteApi";
 import { sendAndRecordReply } from "@/lib/whatsapp/sendReply";
 import { touchLeadOutbound } from "@/lib/leads/leadService";
 import { logEvent } from "@/lib/logger";
+import { recordInternalNote } from "@/lib/conversation/messageService";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -18,8 +19,16 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     return NextResponse.redirect(url, { status: 303 });
   }
 
+  const form = await request.formData().catch(() => null);
+  const mode = String(form?.get("mode") ?? "");
   try {
-    const { replyText, quoteSent } = await runQuoteFromConversation(lead);
+    const { replyText, quoteSent, test } = await runQuoteFromConversation(lead, mode === "test" ? { test: true } : mode === "real" ? { test: false } : {});
+    if (test) {
+      // Teste: nada vai para o cliente. O link e o resumo ficam numa nota interna na conversa.
+      if (!quoteSent) await recordInternalNote(lead.id, `🧪 TESTE: a IA não gerou o orçamento. Ela diria ao cliente:\n${replyText}`);
+      url.searchParams.set("notice", quoteSent ? "orcamento_teste_ok" : "orcamento_teste_sem");
+      return NextResponse.redirect(url, { status: 303 });
+    }
     const sent = await sendAndRecordReply(lead.id, lead.phone, replyText);
     await touchLeadOutbound(lead.id);
     await logEvent({ scope: "admin", level: "info", message: `Botão Enviar orçamento no lead ${lead.id}: ${quoteSent ? "orçamento solicitado" : "sem orçamento (faltou dado ou pedido complexo)"}` });

@@ -18,6 +18,10 @@ const TYPE_BY_KIND: Record<OutboundMediaKind, MessageType> = {
 };
 
 function back(request: NextRequest, leadId: string, notice?: string, detail?: string): NextResponse {
+  // Envio pelo gravador de áudio (fetch): responde JSON em vez de redirecionar.
+  if (request.headers.get("accept")?.includes("application/json")) {
+    return NextResponse.json({ ok: !notice, notice, detail }, { status: notice ? 400 : 200 });
+  }
   const url = new URL(`/admin/leads/${leadId}`, request.url);
   if (notice) url.searchParams.set("notice", notice);
   if (detail) url.searchParams.set("detail", detail.slice(0, 200));

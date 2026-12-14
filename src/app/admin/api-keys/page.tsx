@@ -8,7 +8,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: { cr
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-lg font-semibold text-slate-800">Chaves de API</h1>
+        <h1 className="page-title">Chaves de API</h1>
         <p className="text-sm text-slate-500">
           Use uma chave pra conectar sistemas externos (CRM, automações, etc) à API pública em{" "}
           <code className="rounded bg-slate-100 px-1">/api/v1</code>. Envie no header{" "}
@@ -27,17 +27,17 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: { cr
         </div>
       )}
 
-      <form action="/api/admin/api-keys" method="POST" className="flex items-end gap-3 rounded-lg border border-slate-200 bg-white p-4">
+      <form action="/api/admin/api-keys" method="POST" className="flex items-end gap-3 card p-4">
         <label className="flex flex-col text-sm text-slate-600">
           <span className="mb-1">Nome/identificação da chave</span>
           <input name="label" required placeholder="ex: CRM Interno, Zapier, n8n..." className="select w-64" />
         </label>
-        <button type="submit" className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
+        <button type="submit" className="btn-primary">
           Criar nova chave
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="overflow-x-auto card">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500">
             <tr>

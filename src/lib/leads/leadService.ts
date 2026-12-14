@@ -68,7 +68,16 @@ export async function applyLeadStatus(leadId: string, args: SetLeadStatusArgs): 
   return prisma.lead.update({ where: { id: leadId }, data: { status: args.status } });
 }
 
+/** Equipe comercial: o SDR é sempre o Caio Victor; o closer depende do produto. */
+export const SDR_NAME = "Caio Victor";
+export const CLOSER_BY_PRODUCT: Partial<Record<string, string>> = {
+  MOLDURA_EPS: "Tony Wesley",
+  PAINEL_MONOLITICO: "Gilmar Franco Martins",
+};
+
 export async function applyHumanHandoff(leadId: string, args: RequestHumanHandoffArgs): Promise<Lead> {
+  const before = await prisma.lead.findUnique({ where: { id: leadId }, select: { productInterest: true, assignedToName: true, pipelineStage: true } });
+  const closer = before && !before.assignedToName ? CLOSER_BY_PRODUCT[before.productInterest] : undefined;
   const lead = await prisma.lead.update({
     where: { id: leadId },
     data: {
@@ -77,6 +86,7 @@ export async function applyHumanHandoff(leadId: string, args: RequestHumanHandof
       humanHandoffCategory: args.category,
       humanHandoffAt: new Date(),
       status: "ATENDIMENTO_HUMANO",
+      ...(closer ? { assignedToName: closer, pipelineStage: "CLOSER" as const } : {}),
     },
   });
   await logEvent({

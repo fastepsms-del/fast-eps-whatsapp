@@ -7,8 +7,8 @@ export default async function AdminLogsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-lg font-semibold text-slate-800">Logs de integração</h1>
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <h1 className="page-title">Logs de integração</h1>
+      <div className="overflow-x-auto card">
         <table className="w-full min-w-[800px] text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500">
             <tr>

@@ -185,12 +185,12 @@ export default function WhatsAppEvolutionPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div>
-        <h1 className="text-lg font-semibold text-slate-800">Conexão do WhatsApp</h1>
+        <h1 className="page-title">Conexão do WhatsApp</h1>
         <p className="text-sm text-slate-500">Provedor ativo: <strong>{status?.provider ?? "..."}</strong></p>
       </div>
 
       {/* Situação */}
-      <div className="rounded-lg border border-slate-200 bg-white p-4">
+      <div className="card p-4">
         <div className="flex items-center justify-between gap-3">
           <Badge tone={headline.tone}>{headline.text}</Badge>
           <button onClick={() => refresh()} className="text-xs text-slate-500 underline hover:text-slate-700">Atualizar</button>
@@ -221,7 +221,7 @@ export default function WhatsAppEvolutionPage() {
 
       {/* QR / código */}
       {!status?.connected && !serverDown && status?.configured && (
-        <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm">
+        <div className="card p-4 text-sm">
           {showingQr ? (
             <div className="flex flex-col items-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -244,12 +244,12 @@ export default function WhatsAppEvolutionPage() {
       )}
 
       {/* Ações */}
-      <div className="rounded-lg border border-slate-200 bg-white p-4">
+      <div className="card p-4">
         <div className="flex flex-wrap gap-2">
           <button
             onClick={connectAll}
             disabled={working !== null || !status?.configured || serverDown}
-            className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="btn-primary disabled:opacity-50"
           >
             {working === "connect" ? "Gerando QR..." : status?.connected ? "Reconectar WhatsApp (novo QR)" : "Conectar WhatsApp"}
           </button>
@@ -291,7 +291,7 @@ export default function WhatsAppEvolutionPage() {
 
       {/* Código de pareamento */}
       {!status?.connected && !serverDown && status?.configured && (
-        <details className="rounded-lg border border-slate-200 bg-white p-4 text-sm">
+        <details className="card p-4 text-sm">
           <summary className="cursor-pointer font-medium text-slate-700">Sem conseguir ler o QR? Conectar com um código</summary>
           <p className="mt-2 text-slate-500">
             Digite o número do WhatsApp Business (com 55 e DDD), gere o código e, no celular, escolha “Conectar com número de telefone” em Aparelhos conectados.
@@ -319,7 +319,7 @@ export default function WhatsAppEvolutionPage() {
       </p>
 
       {details != null && (
-        <details className="rounded-lg border border-slate-200 bg-white p-4 text-xs">
+        <details className="card p-4 text-xs">
           <summary className="cursor-pointer text-slate-600">Detalhes técnicos (para suporte)</summary>
           <pre className="mt-2 max-h-72 overflow-auto rounded bg-slate-900 p-3 text-slate-100">{JSON.stringify(details, null, 2)}</pre>
         </details>

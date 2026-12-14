@@ -84,7 +84,7 @@ export function ProductsEditor({ initialProducts }: ProductsEditorProps) {
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
+    <div className="card p-4">
       <div className="mb-3 flex items-center justify-between">
         <div>
           <h2 className="text-sm font-semibold text-slate-700">Produtos (molduras / painel monolítico)</h2>
@@ -216,7 +216,7 @@ export function ProductsEditor({ initialProducts }: ProductsEditorProps) {
         type="button"
         onClick={handleSave}
         disabled={saving}
-        className="mt-4 rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
+        className="mt-4 btn-primary disabled:opacity-60"
       >
         {saving ? "Salvando..." : "Salvar produtos"}
       </button>

@@ -95,7 +95,7 @@ export default async function AdminLeadsListPage({ searchParams }: { searchParam
 
   const lastMessages = await Promise.all(
     leads.map((lead) =>
-      prisma.message.findFirst({ where: { leadId: lead.id }, orderBy: { createdAt: "desc" } }),
+      prisma.message.findFirst({ where: { leadId: lead.id, type: { not: "SYSTEM" } }, orderBy: { createdAt: "desc" } }),
     ),
   );
   const lastMessageByLeadId = new Map(leads.map((lead, i) => [lead.id, lastMessages[i]]));
@@ -155,7 +155,7 @@ export default async function AdminLeadsListPage({ searchParams }: { searchParam
         <form
           action="/api/admin/ai-switch"
           method="POST"
-          className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700"
+          className="flex items-center justify-between gap-4 card px-4 py-3 text-sm text-slate-700"
         >
           <span>
             {oldFollowUp
@@ -163,14 +163,14 @@ export default async function AdminLeadsListPage({ searchParams }: { searchParam
               : "Follow-up de contatos antigos: desligado (só quem chegou depois do início da IA)."}
           </span>
           <input type="hidden" name="oldFollowUp" value={oldFollowUp ? "0" : "1"} />
-          <button type="submit" className="shrink-0 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">
+          <button type="submit" className="shrink-0 btn-ghost">
             {oldFollowUp ? "Desligar" : "Ligar"}
           </button>
         </form>
       )}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-slate-800">Leads</h1>
+          <h1 className="page-title">Leads</h1>
           <p className="text-sm text-slate-500">
             {total} lead{total === 1 ? "" : "s"} no total
             {searchParams.q || searchParams.status || searchParams.product || searchParams.city || searchParams.temperature || searchParams.handoff || respondFilter
@@ -219,7 +219,7 @@ export default async function AdminLeadsListPage({ searchParams }: { searchParam
         </RespondTab>
       </div>
 
-      <form className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-4">
+      <form className="flex flex-wrap items-end gap-3 card p-4">
         <Field label="Buscar">
           <input name="q" defaultValue={searchParams.q ?? ""} className="select w-56" placeholder="Nome, telefone ou cidade" />
         </Field>
@@ -260,7 +260,7 @@ export default async function AdminLeadsListPage({ searchParams }: { searchParam
             Só atendimento humano
           </label>
         )}
-        <button type="submit" className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
+        <button type="submit" className="btn-primary">
           Filtrar
         </button>
         <Link href="/admin/leads" className="text-sm text-slate-400 hover:text-slate-700">
@@ -268,7 +268,7 @@ export default async function AdminLeadsListPage({ searchParams }: { searchParam
         </Link>
       </form>
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="overflow-x-auto card">
         <table className="w-full min-w-[900px] text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500">
             <tr>
