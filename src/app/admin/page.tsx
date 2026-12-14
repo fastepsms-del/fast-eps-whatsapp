@@ -68,7 +68,7 @@ export default async function AdminDashboardPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="card p-4">
           <h2 className="mb-3 text-sm font-bold text-slate-800">Mensagens por dia (últimos 14 dias)</h2>
-          <DualLineChart data={messagesPerDay} labelA="Recebidas" labelB="Enviadas" colorA="#2a78d6" colorB="#eb6834" />
+          <DualLineChart data={messagesPerDay} labelA="Recebidas" labelB="Enviadas" colorA="#2a78d6" colorB="#16a34a" />
         </div>
         <div className="card p-4">
           <h2 className="mb-3 text-sm font-bold text-slate-800">Leads por status</h2>
@@ -79,7 +79,7 @@ export default async function AdminDashboardPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="card p-4">
           <h2 className="mb-3 text-sm font-bold text-slate-800">Interesse por produto</h2>
-          <HorizontalBarChart data={productCounts} color="#eb6834" />
+          <HorizontalBarChart data={productCounts} color="#16a34a" />
         </div>
         <div className="card p-4">
           <h2 className="mb-3 text-sm font-bold text-slate-800">Temperatura dos leads</h2>
@@ -94,7 +94,7 @@ export default async function AdminDashboardPage() {
         </div>
         <div className="card p-4">
           <h2 className="mb-3 text-sm font-bold text-slate-800">Leads por closer</h2>
-          <HorizontalBarChart data={closerCounts} color="#ff6a1a" />
+          <HorizontalBarChart data={closerCounts} color="#16a34a" />
         </div>
       </div>
     </div>

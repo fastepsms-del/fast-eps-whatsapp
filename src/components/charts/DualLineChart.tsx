@@ -40,7 +40,7 @@ export function DualLineChart({
   labelA,
   labelB,
   colorA = "#2a78d6",
-  colorB = "#eb6834",
+  colorB = "#16a34a",
   width = 640,
   height = 220,
 }: DualLineChartProps) {
