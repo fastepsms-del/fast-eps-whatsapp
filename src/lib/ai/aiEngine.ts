@@ -423,3 +423,49 @@ export async function generateFollowUpText(lead: Lead): Promise<string | null> {
   if (!text || /^nenhum\b/i.test(text)) return null;
   return text;
 }
+
+export interface QueueSummary {
+  nome: string | null;
+  cidade: string | null;
+  resumo: string;
+}
+
+/**
+ * Lê a conversa e devolve nome, cidade e um resumo para a equipe de orçamento (fila de solicitações).
+ * Não calcula nem cita preço. Quando o cliente mandou PDF/projeto/foto que a IA não consegue ler, o resumo avisa isso.
+ */
+export async function summarizeForQueue(lead: Lead): Promise<QueueSummary> {
+  const contents = buildChatHistory(await getRecentMessages(lead.id, 40));
+  contents.push({
+    role: "user",
+    parts: [
+      {
+        text:
+          "[INSTRUÇÃO INTERNA, não é mensagem do cliente] Prepare o cadastro deste cliente para a fila de orçamentos da equipe. Responda SOMENTE com um JSON " +
+          'neste formato: {"nome":"nome do cliente ou null","cidade":"cidade/local da obra ou null","resumo":"texto"}. ' +
+          "No resumo (até 8 linhas curtas, em português) escreva: o produto/serviço que pediu, tudo que ele informou por escrito (medidas, quantidades, modelos, " +
+          "se quer instalação, prazo, local da obra) e o que ele enviou (foto, vídeo, áudio, PDF ou projeto). Se ele mandou PDF, projeto ou foto e as medidas NÃO " +
+          "estão escritas na conversa, diga: 'Cliente enviou o projeto/arquivo pelo WhatsApp; as medidas precisam ser conferidas no arquivo'. " +
+          "Não invente nada que não esteja na conversa. NUNCA cite preço, valor ou estimativa. Não escreva nada fora do JSON.",
+      },
+    ],
+  });
+  const response = await generateContentResilient({
+    contents,
+    config: { systemInstruction: "Você organiza dados de atendimentos da Fast EPS (molduras em EPS e painel monolítico) para a equipe de orçamentos. Responda só com JSON válido.", maxOutputTokens: MAX_RESPONSE_TOKENS },
+  });
+  const raw = (response.text ?? "").trim();
+  const match = raw.match(/\{[\s\S]*\}/);
+  if (match) {
+    try {
+      const parsed = JSON.parse(match[0]) as { nome?: unknown; cidade?: unknown; resumo?: unknown };
+      const clean = (v: unknown) => (typeof v === "string" && v.trim() && v.trim().toLowerCase() !== "null" ? v.trim() : null);
+      const resumo = clean(parsed.resumo);
+      if (resumo) return { nome: clean(parsed.nome), cidade: clean(parsed.cidade), resumo };
+    } catch {
+      // cai no texto cru abaixo
+    }
+  }
+  if (!raw) throw new Error("IA não retornou o resumo");
+  return { nome: null, cidade: null, resumo: raw.replace(/```(?:json)?/g, "").trim().slice(0, 1500) };
+}

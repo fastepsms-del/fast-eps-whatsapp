@@ -223,3 +223,69 @@ export async function registerClientOnly(input: { lead: Lead; nome: string; cida
     return { ok: false, message: String(error) };
   }
 }
+
+export interface QueueSubmission {
+  lead: Lead;
+  nome: string;
+  cidade?: string;
+  endereco?: string;
+  resumo: string;
+  testMode?: boolean;
+}
+
+export type QueueResult =
+  | { ok: true; via: "solicitacao" | "cliente"; id: string | null; clienteId: string | null; url: string | null; nome: string; telefone: string; sistema: string; criado: boolean | null; resumoEnviado: boolean }
+  | { ok: false; message: string };
+
+/**
+ * Coloca o cliente na FILA do sistema de orçamentos, com o resumo da conversa. Usa POST /api/ia/solicitacoes (cliente + resumo)
+ * quando o sistema tiver essa rota; se não tiver (404/405), cadastra só o cliente em /api/ia/clientes e avisa que o resumo não foi junto.
+ * Não cria orçamento calculado e não envia nada ao cliente.
+ */
+export async function submitToQueue(input: QueueSubmission): Promise<QueueResult> {
+  const config = quoteConfig();
+  if (!config) return { ok: false, message: "Integração de orçamento não configurada" };
+  const testMode = input.testMode ?? process.env.ORCAMENTO_MODO_TESTE === "1";
+  try {
+    const firstInbound = await prisma.message.findFirst({ where: { leadId: input.lead.id, direction: "INBOUND" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } });
+    const primeiraMensagemEm = (firstInbound?.createdAt ?? input.lead.createdAt).toISOString();
+    const telefone = formatBrPhone(input.lead.phone);
+    const sistema = config.baseUrl.replace(/^https?:\/\//, "");
+
+    const payload = {
+      chave_idempotencia: `fila:${input.lead.id}`,
+      origem: "whatsapp",
+      primeira_mensagem_em: primeiraMensagemEm,
+      cliente: { nome: input.nome, telefone, cidade: input.cidade, endereco: input.endereco },
+      resumo: input.resumo,
+      observacoes: input.resumo,
+      itens: [],
+    };
+    const solicitacao = await call(config, "/api/ia/solicitacoes", payload, testMode);
+    if (solicitacao.status < 300 && solicitacao.json) {
+      return {
+        ok: true,
+        via: "solicitacao",
+        id: solicitacao.json.id != null ? String(solicitacao.json.id) : null,
+        clienteId: solicitacao.json.cliente_id != null ? String(solicitacao.json.cliente_id) : null,
+        url: typeof solicitacao.json.url_publica === "string" ? solicitacao.json.url_publica : typeof solicitacao.json.url_interna === "string" ? solicitacao.json.url_interna : null,
+        nome: input.nome,
+        telefone,
+        sistema,
+        criado: typeof solicitacao.json.criado === "boolean" ? solicitacao.json.criado : null,
+        resumoEnviado: true,
+      };
+    }
+    if (solicitacao.status === 422) {
+      return { ok: false, message: `A rota de solicitações recusou: ${extractErrors(solicitacao.json).map((e) => `${e.campo ?? ""} ${e.mensagem ?? ""}`).join("; ") || "422"}` };
+    }
+
+    // Sem rota de solicitações (404/405/outro): cadastra só o cliente.
+    const cliente = await call(config, "/api/ia/clientes", { nome: input.nome, telefone, cidade: input.cidade, endereco: input.endereco, primeira_mensagem_em: primeiraMensagemEm }, testMode);
+    const id = cliente.json?.cliente_id;
+    if (cliente.status >= 300 || !id) return { ok: false, message: `HTTP ${cliente.status} no cadastro do cliente${extractErrors(cliente.json).length ? `: ${extractErrors(cliente.json).map((e) => e.mensagem).join("; ")}` : ""}` };
+    return { ok: true, via: "cliente", id: null, clienteId: String(id), url: null, nome: input.nome, telefone, sistema, criado: typeof cliente.json?.criado === "boolean" ? cliente.json.criado : null, resumoEnviado: false };
+  } catch (error) {
+    return { ok: false, message: String(error) };
+  }
+}

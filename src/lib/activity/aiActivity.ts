@@ -66,3 +66,14 @@ export async function listActivity(limit = 100, kind?: string): Promise<Activity
     return [];
   }
 }
+
+/** Já existe uma ação OK deste tipo para o lead cujo título começa com o texto dado? (evita repetir lançamentos) */
+export async function hasActivity(leadId: string, kind: ActivityKind, titlePrefix: string): Promise<boolean> {
+  try {
+    await ensureTable();
+    const rows = await prisma.$queryRaw<Array<{ n: bigint }>>`SELECT COUNT(*) AS n FROM ai_activity WHERE lead_id = ${leadId} AND kind = ${kind} AND ok = true AND title LIKE ${titlePrefix + "%"}`;
+    return Number(rows[0]?.n ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
