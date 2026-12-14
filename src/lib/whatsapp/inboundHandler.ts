@@ -10,6 +10,7 @@ import { getNewLeadsOnlySince, isAiOptedIn, isAiPaused } from "@/lib/aiSwitch";
 import { processInboundTurn } from "@/lib/ai/aiEngine";
 
 const STALE_MESSAGE_MS = 10 * 60 * 1000;
+const BURST_WAIT_MS = 8000; // espera a sequência de mensagens do cliente acabar
 
 export interface StatusUpdate {
   id: string;
@@ -112,6 +113,18 @@ export async function handleInboundMessage(message: Parameters<typeof mapInbound
 
   if (await isAiPaused()) {
     await logEvent({ scope: "webhook", level: "info", message: "IA pausada no painel, mensagem registrada sem resposta", metadata: { leadId: lead.id } });
+    return;
+  }
+
+  // Cliente costuma mandar várias mensagens seguidas (foto, projeto, "gostaria de um orçamento"...).
+  // Espera a rajada acabar e só a última dispara a resposta, senão cada mensagem gera uma resposta.
+  await new Promise((resolve) => setTimeout(resolve, BURST_WAIT_MS));
+  const newer = await prisma.message.findFirst({
+    where: { leadId: lead.id, createdAt: { gt: inboundMessage.createdAt }, direction: { in: ["INBOUND", "OUTBOUND"] } },
+    select: { id: true, direction: true },
+  });
+  if (newer) {
+    await logEvent({ scope: "webhook", level: "info", message: "Chegou mensagem mais nova, resposta fica para ela", metadata: { leadId: lead.id } });
     return;
   }
 

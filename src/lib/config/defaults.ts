@@ -438,8 +438,7 @@ export const DEFAULT_KNOWLEDGE_BASE: KnowledgeBase = {
 
   GREETING_SETTINGS: {
     firstMessage:
-      "Oi, tudo bem? Aqui é da Fast EPS 👋 Trabalhamos com molduras em EPS e painel monolítico. Você " +
-      "está buscando qual dos dois?",
+      "Oi, tudo bem? Aqui é da Fast EPS 👋 O que você está procurando, molduras ou painel?",
     menuMessage:
       "Olá! Seja bem-vindo à Fast EPS 👋 Trabalhamos com soluções em EPS para construção e acabamento. " +
       "Você gostaria de saber mais sobre:\n1️⃣ Molduras em EPS\n2️⃣ Painel monolítico\n3️⃣ Solicitar orçamento\n" +
