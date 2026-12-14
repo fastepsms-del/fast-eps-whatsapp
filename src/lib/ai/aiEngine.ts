@@ -284,7 +284,7 @@ function functionResponsePart(call: FunctionCall, response: Record<string, unkno
  * Botão "Enviar orçamento" do painel: a IA lê a conversa inteira, solicita o orçamento ao sistema com o que já foi combinado e
  * escreve a mensagem para o cliente (com o link, se deu certo; ou a pergunta do que faltou; ou o aviso de que a equipe assume).
  */
-export async function runQuoteFromConversation(lead: Lead, options: { test?: boolean } = {}): Promise<{ replyText: string; quoteSent: boolean; test: boolean }> {
+export async function runQuoteFromConversation(lead: Lead, options: { test?: boolean; skipReply?: boolean } = {}): Promise<{ replyText: string; quoteSent: boolean; test: boolean }> {
   const test = options.test ?? (await getQuoteSettings()).test;
   const knowledgeBase = await getKnowledgeBase();
   const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled: true });
@@ -323,6 +323,7 @@ export async function runQuoteFromConversation(lead: Lead, options: { test?: boo
       quoteBypass: true,
       quoteTest: test,
     });
+    if (options.skipReply) return { replyText: replyText || "", quoteSent, test };
     const modelTurn: Content = first.candidates?.[0]?.content ?? { role: "model", parts: calls.map((call) => ({ functionCall: call })) };
     const second = await generateContentResilient({
       contents: [...contents, modelTurn, { role: "user", parts: toolResults }],
