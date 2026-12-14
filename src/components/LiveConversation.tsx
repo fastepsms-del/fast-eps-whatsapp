@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ClientMessage } from "@/lib/conversation/clientMessage";
-import { MessageBubble } from "./MessageBubble";
+import { MessageBubble, formatDayLabel } from "./MessageBubble";
 
 const POLL_INTERVAL_MS = 4000;
 
@@ -58,11 +58,22 @@ export function LiveConversation({ leadId, initialMessages }: { leadId: string; 
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="flex h-[62vh] flex-col gap-3 overflow-y-auto rounded-2xl border border-slate-200/70 bg-[#eaf0fb] bg-[radial-gradient(circle_at_20%_10%,rgba(38,112,255,0.06),transparent_40%)] p-5 shadow-inner"
+      className="flex h-[calc(100vh-430px)] min-h-[380px] flex-col gap-3 overflow-y-auto rounded-2xl border border-slate-200/70 bg-[#eaf0fb] bg-[radial-gradient(circle_at_20%_10%,rgba(38,112,255,0.06),transparent_40%)] p-5 shadow-inner"
     >
-      {messages.map((message) => (
-        <MessageBubble key={message.id} message={message} />
-      ))}
+      {messages.map((message, index) => {
+        const day = formatDayLabel(message.createdAt);
+        const showDay = index === 0 || formatDayLabel(messages[index - 1]!.createdAt) !== day;
+        return (
+          <div key={message.id} className="flex flex-col gap-3">
+            {showDay && (
+              <div className="my-1 flex justify-center">
+                <span className="rounded-full bg-white/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 shadow-sm">{day}</span>
+              </div>
+            )}
+            <MessageBubble message={message} />
+          </div>
+        );
+      })}
       {messages.length === 0 && <p className="text-sm text-slate-400">Nenhuma mensagem ainda.</p>}
     </div>
   );

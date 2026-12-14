@@ -12,7 +12,7 @@ interface HorizontalBarChartProps {
 
 const BAR_HEIGHT = 18;
 const ROW_HEIGHT = 30;
-const LABEL_COL_WIDTH = 148;
+const LABEL_COL_WIDTH = 176;
 const VALUE_COL_WIDTH = 44;
 const RADIUS = 4;
 

@@ -9,6 +9,20 @@ export function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString("pt-BR", { timeZone: TIME_ZONE });
 }
 
+/** Só a hora (HH:mm), como no WhatsApp. */
+export function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("pt-BR", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" });
+}
+
+/** "Hoje", "Ontem" ou a data, para o separador de dias da conversa. */
+export function formatDayLabel(iso: string): string {
+  const fmt = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: TIME_ZONE });
+  const day = fmt(new Date(iso));
+  if (day === fmt(new Date())) return "Hoje";
+  if (day === fmt(new Date(Date.now() - 86_400_000))) return "Ontem";
+  return new Date(iso).toLocaleDateString("pt-BR", { timeZone: TIME_ZONE, day: "2-digit", month: "long", year: "numeric" });
+}
+
 const SENT_MEDIA_LABELS: Record<string, string> = {
   IMAGE: "📷 Foto enviada",
   AUDIO: "🎤 Áudio enviado",
@@ -44,7 +58,7 @@ export function MessageBubble({ message }: { message: ClientMessage }) {
           <div className="whitespace-pre-wrap">
             <Linkified text={message.content ?? ""} />
           </div>
-          <div className="mt-1 text-[10px] text-amber-600/80">{formatDateTime(message.createdAt)}</div>
+          <div className="mt-1 text-[10px] text-amber-600/80">{formatTime(message.createdAt)}</div>
         </div>
       </div>
     );
@@ -77,7 +91,7 @@ export function MessageBubble({ message }: { message: ClientMessage }) {
       {sentLabel && <div className="mb-1 text-xs opacity-80">{sentLabel}</div>}
       {text && <div className="whitespace-pre-wrap">{text}</div>}
       <div className={`mt-1 flex items-center gap-1 text-[10px] ${inbound ? "text-slate-400" : "text-brand-100"}`}>
-        <span>{formatDateTime(message.createdAt)}</span>
+        <span title={formatDateTime(message.createdAt)}>{formatTime(message.createdAt)}</span>
         {message.isFollowUp && <span>· follow-up</span>}
         {!inbound && !message.isAutomated && <span>· manual</span>}
         {message.intent && <span>· {message.intent}</span>}

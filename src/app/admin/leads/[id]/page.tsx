@@ -6,7 +6,9 @@ import {
   AssigneeBadge,
   PIPELINE_STAGE_LABELS,
   PIPELINE_STAGE_VALUES,
+  PRODUCT_LABELS,
   PipelineStageBadge,
+  STATUS_LABELS,
   StatusBadge,
   TemperatureBadge,
 } from "@/components/StatusBadge";
@@ -214,8 +216,8 @@ export default async function LeadDetailPage({
           <form action={`/api/admin/leads/${lead.id}/update`} method="POST" className="flex flex-col gap-3 text-sm">
             <LabeledInput label="Nome" name="name" defaultValue={lead.name ?? ""} />
             <LabeledInput label="Cidade" name="city" defaultValue={lead.city ?? ""} />
-            <LabeledSelect label="Produto" name="productInterest" defaultValue={lead.productInterest} options={[...PRODUCT_INTEREST_VALUES]} />
-            <LabeledSelect label="Status" name="status" defaultValue={lead.status} options={[...LEAD_STATUS_VALUES]} />
+            <LabeledSelect label="Produto" name="productInterest" defaultValue={lead.productInterest} options={[...PRODUCT_INTEREST_VALUES]} labels={PRODUCT_LABELS} />
+            <LabeledSelect label="Status" name="status" defaultValue={lead.status} options={[...LEAD_STATUS_VALUES]} labels={STATUS_LABELS} />
             <LabeledInput label="Quantidade" name="quantity" defaultValue={lead.quantity ?? ""} />
             <LabeledInput label="Medidas" name="measurements" defaultValue={lead.measurements ?? ""} />
             <LabeledInput label="Previsão da obra" name="desiredDate" defaultValue={lead.desiredDate ?? ""} />

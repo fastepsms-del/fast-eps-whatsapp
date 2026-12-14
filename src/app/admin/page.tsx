@@ -10,6 +10,7 @@ import {
 import { listActivity } from "@/lib/activity/aiActivity";
 import { ActivityList } from "@/components/admin/ActivityList";
 import Link from "next/link";
+import { getCurrentSession } from "@/lib/session";
 import { getQuoteStats } from "@/lib/quote/quoteLog";
 import { StatTile } from "@/components/charts/StatTile";
 import { HorizontalBarChart } from "@/components/charts/HorizontalBarChart";
@@ -27,6 +28,9 @@ function weekOverWeekHint(current: number, previous: number): string {
 }
 
 export default async function AdminDashboardPage() {
+  const session = await getCurrentSession();
+  const hour = Number(new Date().toLocaleString("pt-BR", { timeZone: "America/Campo_Grande", hour: "2-digit", hour12: false }));
+  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   const [kpis, statusCounts, productCounts, temperatureCounts, messagesPerDay, sourceCounts, closerCounts, quoteStats, recentActivity] = await Promise.all([
     getDashboardKpis(),
     getLeadStatusCounts(),
@@ -41,9 +45,24 @@ export default async function AdminDashboardPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="page-title">Painel geral</h1>
-        <p className="page-sub">Visão consolidada do funil de atendimento da Fast EPS.</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="page-title">
+            {greeting}, {session?.name?.split(" ")[0] ?? "time"} 👋
+          </h1>
+          <p className="page-sub">Visão consolidada do funil de atendimento da Fast EPS.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/leads?respond=now" className="btn-accent">
+            Responder agora
+          </Link>
+          <Link href="/admin/orcamentos" className="btn-ghost">
+            Orçamentos da IA
+          </Link>
+          <Link href="/admin/atividade" className="btn-ghost">
+            O que a IA fez
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
