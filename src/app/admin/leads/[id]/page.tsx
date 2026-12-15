@@ -46,6 +46,7 @@ const NOTICES: Record<string, string> = {
   ia_respondeu_agora: "A IA respondeu o cliente. A mensagem aparece na conversa.",
   orcamento_enviado: "Orçamento solicitado ao sistema e enviado ao cliente.",
   orcamento_nao_enviado: "A IA não enviou o orçamento: faltou algum dado (ela perguntou ao cliente) ou o pedido não é simples e foi para a equipe. Veja a conversa.",
+  ligacao_registrada: "Ligação registrada na conversa (nota interna).",
   orcamento_teste_ok: "Orçamento de teste gerado. O link está na nota interna da conversa (o cliente não recebeu nada).",
   orcamento_teste_sem: "A IA não gerou o orçamento de teste (faltou dado ou pedido complexo). Veja a nota interna na conversa.",
   orcamento_indisponivel: "Integração de orçamento não está configurada.",
@@ -82,7 +83,7 @@ export default async function LeadDetailPage({
   const quotes = await listQuotesForLead(lead.id);
   const suggestedCloser = CLOSER_BY_PRODUCT[lead.productInterest];
   const quotesOn = quoteConfig() !== null;
-  const goodNotices = ["ia_respondeu", "ia_respondeu_agora", "orcamento_enviado", "orcamento_teste_ok"];
+  const goodNotices = ["ligacao_registrada", "ia_respondeu", "ia_respondeu_agora", "orcamento_enviado", "orcamento_teste_ok"];
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -183,6 +184,31 @@ export default async function LeadDetailPage({
             </div>
           </dl>
           <p className="mt-3 text-xs text-slate-400">Molduras vão para o Tony Wesley; painel monolítico e sistema construtivo, para o Gilmar Franco Martins.</p>
+        </div>
+
+        <div className="card p-5">
+          <h2 className="mb-3 text-sm font-bold text-slate-800">Ligação</h2>
+          <div className="flex flex-wrap gap-2">
+            <a href={`tel:+${lead.phone.replace(/\D/g, "")}`} className="btn-primary">
+              📞 Ligar agora
+            </a>
+            <a href={`https://wa.me/${lead.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="btn-ghost">
+              Abrir no WhatsApp
+            </a>
+          </div>
+          <form action={`/api/admin/leads/${lead.id}/call-log`} method="POST" className="mt-3 flex flex-col gap-2 text-sm">
+            <select name="result" className="select" defaultValue="ATENDEU">
+              <option value="ATENDEU">Atendeu</option>
+              <option value="NAO_ATENDEU">Não atendeu</option>
+              <option value="CAIXA_POSTAL">Caixa postal</option>
+              <option value="RETORNAR">Pediu para retornar</option>
+              <option value="NUMERO_ERRADO">Número errado</option>
+            </select>
+            <input name="note" placeholder="O que foi falado (opcional)" className="select" />
+            <button type="submit" className="btn-ghost">
+              Registrar ligação
+            </button>
+          </form>
         </div>
 
         <div className="card p-5">
