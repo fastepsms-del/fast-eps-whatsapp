@@ -159,6 +159,12 @@ model Lead {
   temperature LeadTemperature @default(DESCONHECIDA)
   source      LeadSource      @default(DESCONHECIDA)
 
+  /// Click-to-WhatsApp: id do clique no anúncio e controle dos eventos já enviados à Meta (API de Conversões).
+  ctwaClid           String?
+  capiLeadSentAt      DateTime?
+  capiQualifiedSentAt DateTime?
+  capiPurchaseSentAt  DateTime?
+
   humanHandoff         Boolean          @default(false)
   humanHandoffReason   String?
   humanHandoffCategory HandoffCategory?

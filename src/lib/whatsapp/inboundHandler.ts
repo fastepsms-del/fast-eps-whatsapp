@@ -7,6 +7,7 @@ import { earliestPriorConversation } from "./priorHistory";
 import { applyHumanHandoff, findOrCreateLeadByPhone, touchLeadInbound, touchLeadOutbound } from "@/lib/leads/leadService";
 import { recordMessage } from "@/lib/conversation/messageService";
 import { getNewLeadsOnlySince, isAiOptedIn, isAiPaused } from "@/lib/aiSwitch";
+import { sendConversion } from "@/lib/meta/capi";
 import { processInboundTurn } from "@/lib/ai/aiEngine";
 
 const STALE_MESSAGE_MS = 10 * 60 * 1000;
@@ -70,7 +71,11 @@ export async function handleInboundMessage(message: Parameters<typeof mapInbound
   if (message.adSource && lead.source === "DESCONHECIDA") {
     lead = await prisma.lead.update({ where: { id: lead.id }, data: { source: message.adSource } });
   }
+  if (message.ctwaClid && !lead.ctwaClid) {
+    lead = await prisma.lead.update({ where: { id: lead.id }, data: { ctwaClid: message.ctwaClid } });
+  }
   await touchLeadInbound(lead.id);
+  if (message.ctwaClid) void sendConversion(lead, "LeadSubmitted");
 
   const mapped = await mapInboundMessage(message);
 

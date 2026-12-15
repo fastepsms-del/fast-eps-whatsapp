@@ -73,11 +73,22 @@ function detectAdSource(data: EvolutionMessageData): { adSource?: "TRAFEGO_PAGO"
   }
 }
 
+/** Procura o ctwa_clid em qualquer nível da mensagem (o nome varia: ctwaClid / ctwa_clid conforme a versão do Evolution). */
+export function findCtwaClid(value: unknown, depth = 0): string | undefined {
+  if (!value || typeof value !== "object" || depth > 8) return undefined;
+  for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
+    if (/^ctwa_?clid$/i.test(key) && typeof v === "string" && v.length > 0) return v;
+    const found = findCtwaClid(v, depth + 1);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 export function toInboundMessage(data: EvolutionMessageData, phone: string): WhatsAppInboundMessage | null {
   const id = data.key?.id;
   if (!id) return null;
   const msg = unwrap(data.message);
-  const base = { id, from: phone, timestamp: String(data.messageTimestamp ?? ""), ...detectAdSource(data) };
+  const base = { id, from: phone, timestamp: String(data.messageTimestamp ?? ""), ...detectAdSource(data), ...(findCtwaClid(data.message) ? { ctwaClid: findCtwaClid(data.message) } : {}) };
 
   const text = msg.conversation ?? msg.extendedTextMessage?.text;
   if (typeof text === "string") return { ...base, type: "text", text: { body: text } };

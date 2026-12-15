@@ -36,6 +36,8 @@ export interface WhatsAppInboundMessage {
   audio?: { id: string; mime_type: string };
   /** Veio de um anúncio (clique para WhatsApp): origem detectada pelo Evolution. */
   adSource?: "TRAFEGO_PAGO" | "INSTAGRAM" | "FACEBOOK";
+  /** Identificador do clique no anúncio (Click-to-WhatsApp), usado para enviar conversões à Meta. */
+  ctwaClid?: string;
   video?: { id: string; mime_type: string; caption?: string };
   sticker?: { id: string; mime_type: string };
   location?: { latitude: number; longitude: number; name?: string; address?: string };

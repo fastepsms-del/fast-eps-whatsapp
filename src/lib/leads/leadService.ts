@@ -3,6 +3,7 @@ import type { Lead, LeadSource } from "@prisma/client";
 import type { RequestHumanHandoffArgs, SetLeadStatusArgs, UpdateLeadArgs } from "@/lib/ai/tools";
 import { logEvent } from "@/lib/logger";
 import { recordActivity } from "@/lib/activity/aiActivity";
+import { sendConversion } from "@/lib/meta/capi";
 
 /**
  * Busca o lead pelo telefone (wa_id) ou cria um novo caso seja o primeiro
@@ -62,11 +63,15 @@ export async function applyLeadUpdate(leadId: string, args: UpdateLeadArgs): Pro
     return (await getLeadById(leadId))!;
   }
 
-  return prisma.lead.update({ where: { id: leadId }, data });
+  const updated = await prisma.lead.update({ where: { id: leadId }, data });
+  if (updated.temperature === "QUENTE") void sendConversion(updated, "QualifiedLead");
+  return updated;
 }
 
 export async function applyLeadStatus(leadId: string, args: SetLeadStatusArgs): Promise<Lead> {
-  return prisma.lead.update({ where: { id: leadId }, data: { status: args.status } });
+  const updated = await prisma.lead.update({ where: { id: leadId }, data: { status: args.status } });
+  if (updated.status === "CONVERTIDO") void sendConversion(updated, "Purchase");
+  return updated;
 }
 
 /** Equipe comercial: o SDR é sempre o Caio Victor; o closer depende do produto. */

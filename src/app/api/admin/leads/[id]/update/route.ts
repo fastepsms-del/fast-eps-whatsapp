@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { sendConversion } from "@/lib/meta/capi";
 import type { LeadStatus, PipelineStage, ProductInterest } from "@prisma/client";
 
 export const runtime = "nodejs";
@@ -14,7 +15,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     return str.length > 0 ? str : null;
   };
 
-  await prisma.lead.update({
+  const updated = await prisma.lead.update({
     where: { id: params.id },
     data: {
       name: toStringOrNull("name"),
@@ -30,6 +31,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       followUpPaused: form.get("followUpPaused") === "1",
     },
   });
+
+  if (updated.status === "CONVERTIDO") await sendConversion(updated, "Purchase");
 
   return NextResponse.redirect(new URL(`/admin/leads/${params.id}`, request.url), { status: 303 });
 }
