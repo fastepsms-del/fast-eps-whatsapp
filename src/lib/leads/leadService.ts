@@ -64,7 +64,7 @@ export async function applyLeadUpdate(leadId: string, args: UpdateLeadArgs): Pro
   }
 
   const updated = await prisma.lead.update({ where: { id: leadId }, data });
-  if (updated.temperature === "QUENTE") void sendConversion(updated, "QualifiedLead");
+  if (updated.temperature === "QUENTE") void sendConversion(updated, "Lead");
   return updated;
 }
 

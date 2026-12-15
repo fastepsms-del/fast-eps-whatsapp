@@ -75,7 +75,7 @@ export async function handleInboundMessage(message: Parameters<typeof mapInbound
     lead = await prisma.lead.update({ where: { id: lead.id }, data: { ctwaClid: message.ctwaClid } });
   }
   await touchLeadInbound(lead.id);
-  if (message.ctwaClid) void sendConversion(lead, "LeadSubmitted");
+  if (message.ctwaClid || message.adSource) void sendConversion(lead, "Contact");
 
   const mapped = await mapInboundMessage(message);
 
