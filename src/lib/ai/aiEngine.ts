@@ -146,7 +146,9 @@ async function executeFunctionCalls(
                                       results.push(functionResponsePart(call, {
                                                 status: "faltam_dados",
                                                 motivo: simplicity.reason,
-                                                instrucao: "Ainda falta informação para o orçamento. Pergunte ao cliente, de forma natural e UMA pergunta por vez, só o que falta (ex.: a medida que não veio, a metragem de um item ou o nome). Não chame de novo até ter.",
+                                                instrucao: testNow
+                                                          ? "MODO TESTE: complete o que falta com a sua melhor estimativa (modelo ou largura x altura, e metros lineares de cada item) e chame solicitar_orcamento_moldura DE NOVO, escrevendo em observacoes o que foi ESTIMADO. Não transfira."
+                                                          : "Ainda falta informação para o orçamento. Pergunte ao cliente, de forma natural e UMA pergunta por vez, só o que falta (ex.: a medida que não veio, a metragem de um item ou o nome). Não chame de novo até ter.",
                                       }));
                                       break;
                             }
@@ -200,7 +202,7 @@ async function executeFunctionCalls(
                                       callbacks.onQuote?.(result.urlPublica);
                                       await recordInternalNote(
                                                 lead.id,
-                                                `🧪 ORÇAMENTO DE TESTE (não enviado ao cliente)\n${summary}\nLink para conferir: ${result.urlPublica ?? "(sem link)"}`,
+                                                `🧪 ORÇAMENTO DE TESTE (não enviado ao cliente)\nComo a IA montou o pedido:\n• Cliente: ${typedArgs.nome}${typedArgs.cidade ? ` · ${typedArgs.cidade}` : ""}${typedArgs.endereco ? ` · ${typedArgs.endereco}` : ""}\n${quoteItems.map((i, n) => `• Item ${n + 1}: ${i.modelo ?? `${i.largura_cm}x${i.altura_cm} cm`} — ${i.metragem_linear} m lineares`).join("\n")}\n• Instalação: ${typedArgs.precisa_instalacao ? "sim" : "não (só material)"}${typedArgs.observacoes ? `\n• Observações da IA: ${typedArgs.observacoes}` : ""}${!simplicity.simple ? `\n• Em produção real isso iria para a equipe (${simplicity.reason}).` : ""}\nLink para conferir no sistema: ${result.urlPublica ?? "(sem link)"}`,
                                       );
                                       await applyLeadUpdate(lead.id, { name: typedArgs.nome, city: typedArgs.cidade, productInterest: "MOLDURA_EPS", wantsQuote: true });
                                       results.push(functionResponsePart(call, {
@@ -334,25 +336,32 @@ export async function runQuoteFromConversation(lead: Lead, options: { test?: boo
           "Leia a conversa inteira, junte o nome, as molduras (modelo ou largura x altura) com a metragem linear de cada uma e se quer instalação, " +
           "e chame solicitar_orcamento_moldura UMA vez. " +
           (test
-            ? "MODO TESTE: lance o pedido mesmo que seja grande ou tenha instalação (o orçamento NÃO vai ao cliente). Se faltar algum dado, escreva a pergunta que faria ao cliente."
+            ? "MODO TESTE: NÃO transfira nem apenas responda: FORMULE o orçamento de verdade, chamando solicitar_orcamento_moldura com tudo que a conversa permitir (o orçamento NÃO vai ao cliente, então pode errar). " +
+              "Pedido grande ou com instalação: lance mesmo assim. Se faltar algum dado (medida, metragem, modelo), complete com a sua melhor estimativa a partir da conversa e escreva em observacoes exatamente o que foi ESTIMADO."
             : "Se o pedido for simples e a ferramenta devolver o link, escreva uma mensagem curta ao cliente enviando o link do orçamento (sem citar valores). Se faltar algum dado, pergunte só o que falta. Se for complexo, avise que a equipe monta e transfira."),
       },
     ],
   });
 
+  // No teste a IA não pode "fugir" transferindo para a equipe: ela precisa montar o orçamento.
+  const allowed = aiTools.filter((tool) => tool.name !== "classify_message" && !(test && tool.name === "request_human_handoff"));
   const config = {
     systemInstruction: systemPrompt,
-    tools: [{ functionDeclarations: [...aiTools.filter((tool) => tool.name !== "classify_message"), solicitarOrcamentoMolduraTool] }],
+    tools: [{ functionDeclarations: [...allowed, solicitarOrcamentoMolduraTool] }],
     toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.AUTO } },
     maxOutputTokens: MAX_RESPONSE_TOKENS,
   };
 
   let quoteSent = false;
-  const first = await generateContentResilient({ contents, config });
-  const calls = first.functionCalls ?? [];
-  let replyText = sanitizeReply(first.text ?? "");
-
-  if (calls.length > 0) {
+  let replyText = "";
+  let history: Content[] = contents;
+  // Até 3 rodadas: se o sistema pedir dado que falta (teste: ela completa com estimativa), a IA tenta de novo.
+  const rounds = test ? 3 : 1;
+  for (let round = 0; round < rounds; round += 1) {
+    const response = await generateContentResilient({ contents: history, config });
+    const calls = response.functionCalls ?? [];
+    replyText = sanitizeReply(response.text ?? "") || replyText;
+    if (calls.length === 0) break;
     const toolResults = await executeFunctionCalls(calls, lead, "", {
       onHandoff: () => undefined,
       onIntent: () => undefined,
@@ -360,14 +369,19 @@ export async function runQuoteFromConversation(lead: Lead, options: { test?: boo
       quoteBypass: true,
       quoteTest: test,
     });
-    if (options.skipReply) return { replyText: replyText || "", quoteSent, test };
-    const modelTurn: Content = first.candidates?.[0]?.content ?? { role: "model", parts: calls.map((call) => ({ functionCall: call })) };
-    const second = await generateContentResilient({
-      contents: [...contents, modelTurn, { role: "user", parts: toolResults }],
+    if (quoteSent && options.skipReply) return { replyText, quoteSent, test };
+    const modelTurn: Content = response.candidates?.[0]?.content ?? { role: "model", parts: calls.map((call) => ({ functionCall: call })) };
+    history = [...history, modelTurn, { role: "user", parts: toolResults }];
+    if (quoteSent || round === rounds - 1) break;
+  }
+  if (history !== contents && !options.skipReply) {
+    const final = await generateContentResilient({
+      contents: history,
       config: { ...config, systemInstruction: `${systemPrompt}${NO_TOOLS_NOTE}`, tools: undefined, toolConfig: undefined },
     });
-    replyText = sanitizeReply(second.text ?? "") || replyText;
+    replyText = sanitizeReply(final.text ?? "") || replyText;
   }
+  if (options.skipReply) return { replyText: replyText || "", quoteSent, test };
   if (!replyText) throw new Error("IA não retornou texto de resposta");
   return { replyText, quoteSent, test };
 }

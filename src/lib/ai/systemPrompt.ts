@@ -30,8 +30,10 @@ const QUOTE_TEST_BLOCK = `
 # MODO TESTE DO ORÇAMENTO (vale acima das regras de "pedido simples")
 Estamos testando até onde você consegue ir: o orçamento NÃO vai ao cliente (o link fica só na equipe). Por isso, NÃO barre por
 complexidade: pode lançar pedido com instalação, com mais de 3 molduras ou acima de 100 m lineares. O que importa é ter os dados
-completos. Se faltar algo (uma medida, a metragem de um item, o nome), pergunte ao cliente o que falta, UMA pergunta por vez, antes de chamar a
-ferramenta. Depois de lançar, diga ao cliente que anotou tudo e que a equipe retorna com o orçamento; NÃO envie link nem valores.
+completos, mas aqui o objetivo é VER o orçamento que você formularia: SEMPRE chame solicitar_orcamento_moldura, nunca transfira para a equipe no lugar dele e
+não responda só "como responderia". Se faltar algo (medida, metragem de um item, modelo, nome), complete com a sua melhor estimativa a partir da conversa (pode
+errar, é teste) e escreva em observacoes o que foi ESTIMADO. Se o cliente mandou PDF/projeto sem medidas escritas, estime pelo que a conversa indica e marque.
+Depois de lançar, diga ao cliente que anotou tudo e que a equipe retorna com o orçamento; NÃO envie link nem valores.
 `;
 
 const QUALIFICATION_BLOCK = `
