@@ -1,5 +1,6 @@
 import { isAutomatedMessage } from "@/lib/whatsapp/automatedMessages";
 import { prisma } from "@/lib/db/prisma";
+import { downloadMedia } from "@/lib/whatsapp/client";
 import type { Lead, Message, MessageDirection, MessageIntent, MessageStatus, MessageType } from "@prisma/client";
 import type { Content, Part } from "@google/genai";
 
@@ -37,6 +38,68 @@ export async function recordMessage(leadId: string, input: RecordMessageInput): 
 }
 
 /** Nota interna da equipe na conversa (ex: orçamento de teste). Nunca é enviada ao cliente nem vai para o histórico da IA. */
+export interface MediaOverride {
+    messageId: string;
+    parts: Part[];
+}
+
+const MAX_MEDIA_BASE64 = 7_000_000; // ~5 MB por arquivo
+const MAX_TOTAL_BASE64 = 14_000_000; // a API do Gemini aceita ~20 MB por pedido
+
+/**
+ * Baixa as fotos e PDFs mais recentes do cliente para a IA REALMENTE ver (ler medidas do projeto, entender a foto).
+ * Sem isso, só a última mensagem era vista e o resto virava "[imagem enviada]".
+ *  - max: quantos arquivos no máximo (os mais recentes primeiro)
+ *  - afterLastReply: só o que o cliente mandou depois da última resposta (uso no atendimento normal)
+ *  - skipMessageId: mensagem que já vem com o conteúdo pronto (a última, tratada no webhook)
+ */
+export async function loadMediaOverrides(
+    messages: Message[],
+    opts: { max?: number; afterLastReply?: boolean; skipMessageId?: string } = {},
+  ): Promise<MediaOverride[]> {
+    const max = opts.max ?? 4;
+    let pool = messages;
+    if (opts.afterLastReply) {
+          let lastReply = -1;
+          messages.forEach((m, i) => {
+                if (m.direction === "OUTBOUND" && m.type !== "SYSTEM") lastReply = i;
+          });
+          pool = messages.slice(lastReply + 1);
+    }
+    const candidates = pool
+          .filter((m) => m.direction === "INBOUND" && m.mediaId && m.id !== opts.skipMessageId)
+          .filter((m) => m.type === "IMAGE" || (m.type === "DOCUMENT" && (m.mediaMimeType ?? "").startsWith("application/pdf")))
+          .filter((m) => m.type !== "IMAGE" || /^image\/(jpeg|png|webp|gif)/.test(m.mediaMimeType ?? "image/jpeg"))
+          .slice(-max);
+    const downloaded = await Promise.all(
+          candidates.map(async (m) => {
+                try {
+                      const media = await downloadMedia(m.mediaId as string);
+                      return media ? { m, media } : null;
+                } catch {
+                      return null;
+                }
+          }),
+    );
+    const result: MediaOverride[] = [];
+    let total = 0;
+    for (const item of downloaded) {
+          if (!item) continue;
+          const size = item.media.base64.length;
+          if (size > MAX_MEDIA_BASE64 || total + size > MAX_TOTAL_BASE64) continue;
+          total += size;
+          const isPdf = item.m.type === "DOCUMENT";
+          result.push({
+                messageId: item.m.id,
+                parts: [
+                      { inlineData: { mimeType: isPdf ? "application/pdf" : item.media.mimeType, data: item.media.base64 } },
+                      { text: isPdf ? `[Cliente enviou um documento/projeto${item.m.content ? `: "${item.m.content}"` : ""} — leia o conteúdo acima]` : `[Cliente enviou uma foto${item.m.content ? ` com a legenda: "${item.m.content}"` : ""} — veja a imagem acima]` },
+                ],
+          });
+    }
+    return result;
+}
+
 export async function recordInternalNote(leadId: string, text: string): Promise<Message> {
     return prisma.message.create({
           data: { leadId, direction: "OUTBOUND", type: "SYSTEM", status: "SENT", content: text.slice(0, 3000), isAutomated: true },
@@ -65,9 +128,10 @@ export async function getRecentMessages(leadId: string, limit = HISTORY_LIMIT): 
  */
 export function buildChatHistory(
     messages: Message[],
-    overrides?: { messageId: string; parts: Part[] },
+    overrides?: MediaOverride | MediaOverride[],
   ): Content[] {
     const chat: Content[] = [];
+    const overrideList = Array.isArray(overrides) ? overrides : overrides ? [overrides] : [];
 
   for (const msg of messages) {
         if (msg.type === "SYSTEM") continue; // nota interna da equipe
@@ -76,8 +140,11 @@ export function buildChatHistory(
         if (msg.direction === "OUTBOUND" && isAutomatedMessage(msg.content)) continue;
         const role = msg.direction === "INBOUND" ? "user" : "model";
 
-      if (overrides && msg.id === overrides.messageId) {
-              chat.push({ role, parts: overrides.parts });
+      const override = overrideList.find((o) => o.messageId === msg.id);
+      if (override) {
+              const last = chat[chat.length - 1];
+              if (last && last.role === role) last.parts = [...(last.parts ?? []), ...override.parts];
+              else chat.push({ role, parts: override.parts });
               continue;
       }
 

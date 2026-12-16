@@ -8,7 +8,7 @@ import { buildSystemPrompt } from "./systemPrompt";
 import { sanitizeReply } from "./sanitizeReply";
 import { checkSimpleQuote, isLeadEligibleForQuote, requestQuote } from "@/lib/quote/quoteApi";
 import { getKnowledgeBase } from "@/lib/config/knowledgeService";
-import { buildChatHistory, getRecentMessages, recordInternalNote, setMessageIntent } from "@/lib/conversation/messageService";
+import { buildChatHistory, getRecentMessages, loadMediaOverrides, recordInternalNote, setMessageIntent } from "@/lib/conversation/messageService";
 import { getQuoteSettings } from "@/lib/quote/quoteSettings";
 import { recordQuoteRequest } from "@/lib/quote/quoteLog";
 import { getNewLeadsOnlySince } from "@/lib/aiSwitch";
@@ -47,7 +47,9 @@ export async function processInboundTurn(
     const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled, quoteTestMode: quoteSettings.test });
 
   const history = await getRecentMessages(lead.id);
-    const contents = buildChatHistory(history, { messageId: inboundMessageId, parts: currentMessageParts });
+    // Fotos/PDFs mandados antes da última mensagem (na mesma rajada) também precisam ser vistos, não só a última.
+    const earlierMedia = await loadMediaOverrides(history, { afterLastReply: true, skipMessageId: inboundMessageId, max: 3 });
+    const contents = buildChatHistory(history, [{ messageId: inboundMessageId, parts: currentMessageParts }, ...earlierMedia]);
 
   const config = {
           systemInstruction: systemPrompt,
@@ -326,14 +328,15 @@ export async function runQuoteFromConversation(lead: Lead, options: { test?: boo
   const test = options.test ?? (await getQuoteSettings()).test;
   const knowledgeBase = await getKnowledgeBase();
   const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled: true, quoteTestMode: test });
-  const contents = buildChatHistory(await getRecentMessages(lead.id));
+  const quoteHistory = await getRecentMessages(lead.id);
+  const contents = buildChatHistory(quoteHistory, await loadMediaOverrides(quoteHistory, { max: 5 }));
   contents.push({
     role: "user",
     parts: [
       {
         text:
           "[INSTRUÇÃO INTERNA, não é mensagem do cliente] Um atendente pediu para você enviar o orçamento agora, com o que já foi conversado. " +
-          "Leia a conversa inteira, junte o nome, as molduras (modelo ou largura x altura) com a metragem linear de cada uma e se quer instalação, " +
+          "Leia a conversa inteira, INCLUINDO as fotos e os PDFs/projetos anexados (veja as imagens e leia as medidas e os modelos que aparecem neles), junte o nome, as molduras (modelo ou largura x altura) com a metragem linear de cada uma e se quer instalação, " +
           "e chame solicitar_orcamento_moldura UMA vez. " +
           (test
             ? "MODO TESTE: NÃO transfira nem apenas responda: FORMULE o orçamento de verdade, chamando solicitar_orcamento_moldura com tudo que a conversa permitir (o orçamento NÃO vai ao cliente, então pode errar). " +
@@ -348,7 +351,12 @@ export async function runQuoteFromConversation(lead: Lead, options: { test?: boo
   const config = {
     systemInstruction: systemPrompt,
     tools: [{ functionDeclarations: [...allowed, solicitarOrcamentoMolduraTool] }],
-    toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.AUTO } },
+    // No teste a ferramenta do orçamento é OBRIGATÓRIA: a IA não pode só responder "como responderia".
+    toolConfig: {
+      functionCallingConfig: test
+        ? { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: ["solicitar_orcamento_moldura"] }
+        : { mode: FunctionCallingConfigMode.AUTO },
+    },
     maxOutputTokens: MAX_RESPONSE_TOKENS,
   };
 
@@ -421,7 +429,8 @@ export async function buildUnavailableFallback(leadId: string, isFirstContact = 
 export async function generateOnDemandReply(lead: Lead): Promise<string> {
   const knowledgeBase = await getKnowledgeBase();
   const systemPrompt = buildSystemPrompt({ knowledgeBase, lead });
-  const contents = buildChatHistory(await getRecentMessages(lead.id));
+  const onDemandHistory = await getRecentMessages(lead.id);
+  const contents = buildChatHistory(onDemandHistory, await loadMediaOverrides(onDemandHistory, { max: 3, afterLastReply: true }));
   contents.push({
     role: "user",
     parts: [
@@ -486,7 +495,8 @@ export interface QueueSummary {
  * Não calcula nem cita preço. Quando o cliente mandou PDF/projeto/foto que a IA não consegue ler, o resumo avisa isso.
  */
 export async function summarizeForQueue(lead: Lead): Promise<QueueSummary> {
-  const contents = buildChatHistory(await getRecentMessages(lead.id, 40));
+  const queueHistory = await getRecentMessages(lead.id, 40);
+  const contents = buildChatHistory(queueHistory, await loadMediaOverrides(queueHistory, { max: 4 }));
   contents.push({
     role: "user",
     parts: [
