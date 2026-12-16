@@ -424,7 +424,7 @@ export const DEFAULT_KNOWLEDGE_BASE: KnowledgeBase = {
       "sexta, das 7h30 às 17h, e aos sábados até as 12h — assim que reabrirmos, um consultor dá continuidade.",
     triggersDescription: [
       "Cliente pede para falar com uma pessoa",
-      "Negociação de preço/condição comercial especial",
+      "Condição comercial especial fora do cadastro (a IA conversa sobre preço, mas só com o que está cadastrado)",
       "Reclamação",
       "Dúvida técnica complexa",
       "Necessidade de analisar um projeto",

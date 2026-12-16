@@ -126,7 +126,7 @@ export const aiTools: FunctionDeclaration[] = [
         description:
                 "Sinaliza que a conversa deve ser transferida para um atendente humano e que a IA deve parar de " +
                 "responder automaticamente até a equipe reativar. Use nas situações previstas nas regras de " +
-                "transferência (pedido explícito, negociação de preço, reclamação, dúvida técnica complexa, análise " +
+                "transferência (pedido explícito, reclamação, dúvida técnica complexa, análise " +
                 "de projeto, condição comercial especial, pergunta fora da base de conhecimento, dúvida sobre " +
                 "instalação não confirmada, orçamento personalizado, ou intenção clara de compra que dependa de " +
                 "intervenção humana).",
@@ -145,6 +145,46 @@ export const aiTools: FunctionDeclaration[] = [
  * Só entra na lista de ferramentas da IA quando a integração de orçamento está ligada e o atendimento é novo.
  * A IA envia os dados do pedido; o sistema calcula tudo, e a IA nunca recebe nem cita valores.
  */
+/** Nota de qualificação do lead (urgência), preenchida aos poucos conforme a conversa revela os sinais. Fica só no CRM. */
+export const registrarQualificacaoTool: FunctionDeclaration = {
+  name: "registrar_qualificacao",
+  description:
+    "Registra no CRM a qualificação do lead (nota de urgência de 0 a 10 e os sinais) com o que já foi descoberto na conversa. Chame sempre que " +
+    "aprender um sinal novo (prazo, etapa da obra, verba, quem decide, cotação) ou quando o cliente recusar. Uso interno: nunca escreva isso ao cliente.",
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      prioridade: { type: Type.STRING, enum: ["QUENTE", "MORNO", "PLANEJANDO", "PESQUISANDO"], description: "QUENTE 8-10, MORNO 5-7, PLANEJANDO 3-4, PESQUISANDO 0-2" },
+      nota: { type: Type.NUMBER, description: "Total de 0 a 10 (soma dos 5 sinais, 0 a 2 cada)" },
+      resumo: { type: Type.STRING, description: "O que o cliente quer, em uma frase" },
+      prazo: { type: Type.STRING, description: "Para quando quer pronto, ou 'não perguntado'" },
+      etapa: { type: Type.STRING, description: "Etapa da obra/fachada, ou 'não perguntado'" },
+      verba: { type: Type.STRING, description: "Situação da verba, ou 'não perguntado'" },
+      decisao: { type: Type.STRING, description: "Quem decide (sozinho, sócio, arquiteto...), ou 'não perguntado'" },
+      cotacao: { type: Type.STRING, description: "Já cotou em outro lugar? Tem projeto/medidas? Ou 'não perguntado'" },
+      data_retomada: { type: Type.STRING, description: "Data sugerida para retomar o contato, ou 'sem data'" },
+      proxima_acao: { type: Type.STRING, description: "O que o humano deve fazer agora" },
+    },
+    required: ["prioridade", "nota", "resumo"],
+  },
+};
+
+// Sempre disponível para a IA (a qualificação vale para todo lead).
+aiTools.push(registrarQualificacaoTool);
+
+export interface RegistrarQualificacaoArgs {
+  prioridade: "QUENTE" | "MORNO" | "PLANEJANDO" | "PESQUISANDO";
+  nota: number;
+  resumo: string;
+  prazo?: string;
+  etapa?: string;
+  verba?: string;
+  decisao?: string;
+  cotacao?: string;
+  data_retomada?: string;
+  proxima_acao?: string;
+}
+
 export const solicitarOrcamentoMolduraTool: FunctionDeclaration = {
   name: "solicitar_orcamento_moldura",
   description:

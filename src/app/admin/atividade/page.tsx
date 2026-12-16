@@ -13,6 +13,7 @@ const FILTERS: Array<{ value: string; label: string }> = [
   { value: "ORCAMENTO_FALTAM_DADOS", label: "Faltam dados" },
   { value: "ORCAMENTO_COMPLEXO", label: "Complexos" },
   { value: "TRANSFERIDO", label: "Transferências" },
+  { value: "QUALIFICACAO", label: "Qualificações" },
   { value: "CADASTRO", label: "Cadastros" },
 ];
 

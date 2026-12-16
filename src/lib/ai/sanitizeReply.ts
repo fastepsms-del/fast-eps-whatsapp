@@ -2,11 +2,12 @@
  * Rede de segurança: tira da resposta da IA qualquer vazamento de marcador interno ou jeito de
  * "mensagem automática" (avisos entre parênteses, assinatura), mesmo que o modelo escorregue.
  */
-const TOOL_NAMES = "classify_message|update_lead|set_lead_status|request_human_handoff|solicitar_orcamento_moldura";
+const TOOL_NAMES = "classify_message|update_lead|set_lead_status|request_human_handoff|solicitar_orcamento_moldura|registrar_qualificacao";
 const TOOL_CALL = new RegExp(`\\b(?:${TOOL_NAMES})\\s*\\(`, "i");
 
 export function sanitizeReply(text: string): string {
-  let clean = text;
+  // Nota interna ("---INTERNO---") nunca vai ao cliente: corta dali para a frente.
+  let clean = text.replace(/-{2,}\s*INTERNO\s*-{2,}[\s\S]*$/i, "");
   // Marcadores internos do histórico, ex.: "[MENSAGEM ENVIADA MANUALMENTE POR UM ATENDENTE HUMANO, NÃO POR VOCÊ]:"
   clean = clean.replace(/\[[^\]]*(mensagem\s+enviada|atendente\s+humano|contexto:)[^\]]*\]:?/gi, "");
   // Avisos entre parênteses: "(Esta é uma mensagem automática)", "(Esta mensagem foi enviada manualmente ...)"

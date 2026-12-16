@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db/prisma";
 import { LEAD_STATUS_VALUES, PRODUCT_INTEREST_VALUES } from "@/lib/ai/tools";
 import { AssigneeBadge, PipelineStageBadge, STATUS_LABELS, StatusBadge, TemperatureBadge } from "@/components/StatusBadge";
+import { getQualifications } from "@/lib/qualification/qualificationStore";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { usesTemplates } from "@/lib/whatsapp/client";
 import { isAiPaused, isOldLeadsFollowUpEnabled } from "@/lib/aiSwitch";
@@ -116,6 +117,8 @@ export default async function AdminLeadsListPage({ searchParams }: { searchParam
     ),
   );
   const lastMessageByLeadId = new Map(leads.map((lead, i) => [lead.id, lastMessages[i]]));
+
+  const qualifications = await getQualifications(leads.map((l) => l.id));
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -323,7 +326,14 @@ export default async function AdminLeadsListPage({ searchParams }: { searchParam
                   <StatusBadge status={lead.status} handoff={lead.humanHandoff} />
                 </td>
                 <td className="px-4 py-3">
-                  <TemperatureBadge temperature={lead.temperature} />
+                  <div className="flex items-center gap-1.5">
+                    <TemperatureBadge temperature={lead.temperature} />
+                    {qualifications.get(lead.id) && (
+                      <span className="chip bg-slate-100 text-slate-700" title={qualifications.get(lead.id)?.nextAction ?? "Nota de urgência da IA"}>
+                        {qualifications.get(lead.id)?.score}/10
+                      </span>
+                    )}
+                  </div>
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-col items-start gap-1">

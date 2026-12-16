@@ -35,3 +35,12 @@ describe("sanitizeReply: chamadas de ferramenta escritas como texto", () => {
     expect(sanitizeReply(text)).toBe(text);
   });
 });
+
+describe("sanitizeReply (nota interna)", () => {
+  it("corta tudo depois de ---INTERNO---", () => {
+    expect(sanitizeReply("Show, anotei aqui! Pra quando você quer a fachada?\n---INTERNO---\nPrioridade: QUENTE (9/10)")).toBe("Show, anotei aqui! Pra quando você quer a fachada?");
+  });
+  it("remove registrar_qualificacao escrito como texto", () => {
+    expect(sanitizeReply("Beleza! registrar_qualificacao(prioridade='QUENTE', nota=9)")).toBe("Beleza!");
+  });
+});

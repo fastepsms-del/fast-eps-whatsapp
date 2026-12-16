@@ -20,6 +20,14 @@ import { quoteConfig } from "@/lib/quote/quoteApi";
 import { listQuotesForLead } from "@/lib/quote/quoteLog";
 import { CLOSER_BY_PRODUCT, SDR_NAME } from "@/lib/leads/leadService";
 import { AudioRecorder } from "@/components/AudioRecorder";
+import { getQualification } from "@/lib/qualification/qualificationStore";
+
+const PRIORITY_STYLE: Record<string, string> = {
+  QUENTE: "from-red-500 to-orange-500",
+  MORNO: "from-amber-400 to-amber-500",
+  PLANEJANDO: "from-sky-400 to-brand-500",
+  PESQUISANDO: "from-slate-300 to-slate-400",
+};
 
 const SOURCE_LABELS: Record<string, string> = {
   DESCONHECIDA: "Não identificada",
@@ -81,6 +89,7 @@ export default async function LeadDetailPage({
     .toUpperCase();
 
   const quotes = await listQuotesForLead(lead.id);
+  const qualification = await getQualification(lead.id);
   const suggestedCloser = CLOSER_BY_PRODUCT[lead.productInterest];
   const quotesOn = quoteConfig() !== null;
   const goodNotices = ["ligacao_registrada", "ia_respondeu", "ia_respondeu_agora", "orcamento_enviado", "orcamento_teste_ok"];
@@ -184,6 +193,52 @@ export default async function LeadDetailPage({
             </div>
           </dl>
           <p className="mt-3 text-xs text-slate-400">Molduras vão para o Tony Wesley; painel monolítico e sistema construtivo, para o Gilmar Franco Martins.</p>
+        </div>
+
+        <div className="card p-5">
+          <h2 className="mb-3 flex items-center justify-between text-sm font-bold text-slate-800">
+            Qualificação
+            {qualification && <span className="text-xs font-semibold text-slate-400">{qualification.updatedAt.toLocaleString("pt-BR", { timeZone: "America/Campo_Grande", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>}
+          </h2>
+          {!qualification ? (
+            <p className="text-sm text-slate-400">A IA ainda não avaliou este lead. A nota aparece conforme a conversa revela prazo, decisão e verba.</p>
+          ) : (
+            <div className="space-y-3 text-sm">
+              <div>
+                <div className="mb-1 flex items-end justify-between">
+                  <span className="font-bold text-slate-900">{qualification.priority.charAt(0) + qualification.priority.slice(1).toLowerCase()}</span>
+                  <span className="text-lg font-bold text-slate-900">
+                    {qualification.score}
+                    <span className="text-xs font-semibold text-slate-400">/10</span>
+                  </span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div className={`h-full rounded-full bg-gradient-to-r ${PRIORITY_STYLE[qualification.priority] ?? ""}`} style={{ width: `${qualification.score * 10}%` }} />
+                </div>
+              </div>
+              {qualification.summary && <p className="text-slate-600">{qualification.summary}</p>}
+              <dl className="grid grid-cols-[88px_1fr] gap-x-2 gap-y-1.5 text-xs">
+                {[
+                  ["Prazo", qualification.deadline],
+                  ["Etapa", qualification.stage],
+                  ["Verba", qualification.budget],
+                  ["Decisão", qualification.decision],
+                  ["Cotação", qualification.quotes],
+                  ["Retomar em", qualification.resumeDate],
+                ].map(([label, value]) => (
+                  <div key={label} className="contents">
+                    <dt className="font-semibold text-slate-400">{label}</dt>
+                    <dd className={value && !/não perguntado/i.test(value) ? "text-slate-700" : "text-slate-400"}>{value ?? "não perguntado"}</dd>
+                  </div>
+                ))}
+              </dl>
+              {qualification.nextAction && (
+                <p className="rounded-xl bg-brand-50 px-3 py-2 text-xs text-brand-800">
+                  <span className="font-bold">Próxima ação:</span> {qualification.nextAction}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="card p-5">

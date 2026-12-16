@@ -42,16 +42,17 @@ export function isLeadEligibleForQuote(lead: Pick<Lead, "createdAt" | "humanHand
  * Pedido "simples" o bastante para a IA solicitar e enviar o orçamento sozinha. Tudo que passar disto vai para a equipe.
  * Os limites mudam por variável: ORCAMENTO_MAX_ITENS (padrão 3) e ORCAMENTO_MAX_METROS (padrão 100 m lineares no total).
  */
-export function checkSimpleQuote(items: QuoteItemInput[], precisaInstalacao: boolean | undefined): { simple: boolean; reason?: string } {
+export function checkSimpleQuote(items: QuoteItemInput[], precisaInstalacao: boolean | undefined): { simple: boolean; reason?: string; kind?: "dados" | "complexo" } {
   const maxItems = Number(process.env.ORCAMENTO_MAX_ITENS) > 0 ? Number(process.env.ORCAMENTO_MAX_ITENS) : 3;
   const maxMeters = Number(process.env.ORCAMENTO_MAX_METROS) > 0 ? Number(process.env.ORCAMENTO_MAX_METROS) : 100;
-  if (precisaInstalacao) return { simple: false, reason: "o cliente quer instalação pela Fast EPS" };
-  if (items.length === 0) return { simple: false, reason: "nenhum item informado" };
-  if (items.length > maxItems) return { simple: false, reason: `mais de ${maxItems} molduras diferentes` };
+  // "dados": falta informação (a IA pergunta ao cliente). "complexo": pedido grande demais para sair sozinho (vai para a equipe).
+  if (items.length === 0) return { simple: false, kind: "dados", reason: "nenhum item informado" };
+  if (items.some((item) => !(Number(item.metragem_linear) > 0))) return { simple: false, kind: "dados", reason: "metragem inválida em algum item" };
+  if (items.some((item) => !item.modelo && !(item.largura_cm && item.altura_cm))) return { simple: false, kind: "dados", reason: "falta modelo ou medidas (largura x altura) em algum item" };
+  if (precisaInstalacao) return { simple: false, kind: "complexo", reason: "o cliente quer instalação pela Fast EPS" };
+  if (items.length > maxItems) return { simple: false, kind: "complexo", reason: `mais de ${maxItems} molduras diferentes` };
   const total = items.reduce((sum, item) => sum + (Number(item.metragem_linear) || 0), 0);
-  if (items.some((item) => !(Number(item.metragem_linear) > 0))) return { simple: false, reason: "metragem inválida em algum item" };
-  if (total > maxMeters) return { simple: false, reason: `total acima de ${maxMeters} m lineares` };
-  if (items.some((item) => !item.modelo && !(item.largura_cm && item.altura_cm))) return { simple: false, reason: "falta modelo ou medidas em algum item" };
+  if (total > maxMeters) return { simple: false, kind: "complexo", reason: `total acima de ${maxMeters} m lineares` };
   return { simple: true };
 }
 

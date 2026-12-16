@@ -45,3 +45,15 @@ describe("pedido simples x complexo", () => {
     delete process.env.ORCAMENTO_TESTE_TELEFONES;
   });
 });
+
+describe("checkSimpleQuote: falta de dado x pedido complexo", () => {
+  it("sem medida vira 'dados' (a IA pergunta), não 'complexo'", () => {
+    const r = checkSimpleQuote([{ metragem_linear: 10 }], false);
+    expect(r.simple).toBe(false);
+    expect(r.kind).toBe("dados");
+  });
+  it("instalação é 'complexo'", () => {
+    const r = checkSimpleQuote([{ modelo: "ripadinho", metragem_linear: 10 }], true);
+    expect(r.kind).toBe("complexo");
+  });
+});

@@ -3,7 +3,7 @@ import type { Content, FunctionCall, Part } from "@google/genai";
 import { FunctionCallingConfigMode } from "@google/genai";
 import { MAX_RESPONSE_TOKENS } from "./geminiClient";
 import { generateContentResilient } from "./generate";
-import { aiTools, solicitarOrcamentoMolduraTool, type SolicitarOrcamentoMolduraArgs, type ClassifyMessageArgs, type RequestHumanHandoffArgs, type SetLeadStatusArgs, type UpdateLeadArgs } from "./tools";
+import { aiTools, solicitarOrcamentoMolduraTool, type SolicitarOrcamentoMolduraArgs, type RegistrarQualificacaoArgs, type ClassifyMessageArgs, type RequestHumanHandoffArgs, type SetLeadStatusArgs, type UpdateLeadArgs } from "./tools";
 import { buildSystemPrompt } from "./systemPrompt";
 import { sanitizeReply } from "./sanitizeReply";
 import { checkSimpleQuote, isLeadEligibleForQuote, requestQuote } from "@/lib/quote/quoteApi";
@@ -13,6 +13,7 @@ import { getQuoteSettings } from "@/lib/quote/quoteSettings";
 import { recordQuoteRequest } from "@/lib/quote/quoteLog";
 import { getNewLeadsOnlySince } from "@/lib/aiSwitch";
 import { recordActivity } from "@/lib/activity/aiActivity";
+import { saveQualification, temperatureFor, PRIORITY_VALUES } from "@/lib/qualification/qualificationStore";
 import { applyHumanHandoff, applyLeadStatus, applyLeadUpdate, getLeadById } from "@/lib/leads/leadService";
 import { logEvent } from "@/lib/logger";
 
@@ -43,7 +44,7 @@ export async function processInboundTurn(
     const quoteSettings = await getQuoteSettings();
     const newOnlySince = await getNewLeadsOnlySince();
     const quoteEnabled = quoteSettings.auto && isLeadEligibleForQuote(lead) && (!newOnlySince || lead.createdAt >= newOnlySince);
-    const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled });
+    const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled, quoteTestMode: quoteSettings.test });
 
   const history = await getRecentMessages(lead.id);
     const contents = buildChatHistory(history, { messageId: inboundMessageId, parts: currentMessageParts });
@@ -137,9 +138,19 @@ async function executeFunctionCalls(
                 }
                 case "solicitar_orcamento_moldura": {
                             const typedArgs = args as unknown as SolicitarOrcamentoMolduraArgs;
-                            // Só pedidos simples saem sozinhos; o resto vai para a equipe montar (a regra é do sistema, não do prompt).
+                            // Só pedidos simples saem sozinhos no modo real; no MODO TESTE vai tudo (o link fica interno) para ver até onde a IA consegue.
+                            // Faltar informação nunca vira "complexo": a IA pergunta ao cliente o que falta.
+                            const testNow = callbacks.quoteTest ?? (await getQuoteSettings()).test;
                             const simplicity = checkSimpleQuote(Array.isArray(typedArgs.itens) ? typedArgs.itens : [], typedArgs.precisa_instalacao);
-                            if (!simplicity.simple) {
+                            if (!simplicity.simple && simplicity.kind === "dados") {
+                                      results.push(functionResponsePart(call, {
+                                                status: "faltam_dados",
+                                                motivo: simplicity.reason,
+                                                instrucao: "Ainda falta informação para o orçamento. Pergunte ao cliente, de forma natural e UMA pergunta por vez, só o que falta (ex.: a medida que não veio, a metragem de um item ou o nome). Não chame de novo até ter.",
+                                      }));
+                                      break;
+                            }
+                            if (!simplicity.simple && !testNow) {
                                       await logEvent({ scope: "ai", level: "info", message: `Orçamento não é simples (${simplicity.reason}), vai para a equipe`, metadata: { leadId: lead.id } });
                                       await recordActivity({ leadId: lead.id, kind: "ORCAMENTO_COMPLEXO", ok: true, title: "Pedido de orçamento complexo: não foi lançado no sistema", detail: `Motivo: ${simplicity.reason}. A IA passa para a equipe montar.` });
                                       results.push(functionResponsePart(call, {
@@ -150,7 +161,7 @@ async function executeFunctionCalls(
                                       break;
                             }
                             const quoteItems = Array.isArray(typedArgs.itens) ? typedArgs.itens : [];
-                            const testMode = callbacks.quoteTest ?? (await getQuoteSettings()).test;
+                            const testMode = testNow;
                             const summary = `${typedArgs.nome}${typedArgs.cidade ? ` · ${typedArgs.cidade}` : ""} · ` +
                                       quoteItems.map((i) => `${i.modelo ?? `${i.largura_cm}x${i.altura_cm}cm`} ${i.metragem_linear}m`).join(", ") +
                                       (typedArgs.precisa_instalacao ? " · com instalação" : "");
@@ -160,7 +171,7 @@ async function executeFunctionCalls(
                                       cidade: typedArgs.cidade,
                                       endereco: typedArgs.endereco,
                                       itens: quoteItems,
-                                      observacoes: typedArgs.observacoes,
+                                      observacoes: [typedArgs.observacoes, typedArgs.precisa_instalacao ? "Cliente quer instalação pela Fast EPS." : "", !simplicity.simple ? `Pedido grande/complexo (${simplicity.reason}) lançado em modo teste.` : ""].filter(Boolean).join(" ") || undefined,
                                       bypassEligibility: callbacks.quoteBypass,
                                       testMode,
                             });
@@ -226,6 +237,31 @@ async function executeFunctionCalls(
                             }
                             break;
                 }
+                case "registrar_qualificacao": {
+                            const q = args as unknown as RegistrarQualificacaoArgs;
+                            const priority = (PRIORITY_VALUES as readonly string[]).includes(q.prioridade) ? q.prioridade : "PESQUISANDO";
+                            const score = Math.max(0, Math.min(10, Math.round(Number(q.nota) || 0)));
+                            const clean = (v?: string) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 300) : null);
+                            const { previous } = await saveQualification({
+                                      leadId: lead.id,
+                                      priority,
+                                      score,
+                                      summary: clean(q.resumo),
+                                      deadline: clean(q.prazo),
+                                      stage: clean(q.etapa),
+                                      budget: clean(q.verba),
+                                      decision: clean(q.decisao),
+                                      quotes: clean(q.cotacao),
+                                      resumeDate: clean(q.data_retomada),
+                                      nextAction: clean(q.proxima_acao),
+                            });
+                            await applyLeadUpdate(lead.id, { temperature: temperatureFor(priority) });
+                            if (previous !== priority) {
+                                      await recordActivity({ leadId: lead.id, kind: "QUALIFICACAO", title: `Qualificação: ${priority} (${score}/10)`, detail: `${clean(q.resumo) ?? ""}\nPróxima ação: ${clean(q.proxima_acao) ?? "—"}` });
+                            }
+                            results.push(functionResponsePart(call, { output: "qualificação registrada" }));
+                            break;
+                }
                 case "request_human_handoff": {
                             const typedArgs = args as unknown as RequestHumanHandoffArgs;
                             // Antes de passar para a equipe, a IA precisa saber de onde é a obra (frete). Se ainda não sabe e não
@@ -287,7 +323,7 @@ function functionResponsePart(call: FunctionCall, response: Record<string, unkno
 export async function runQuoteFromConversation(lead: Lead, options: { test?: boolean; skipReply?: boolean } = {}): Promise<{ replyText: string; quoteSent: boolean; test: boolean }> {
   const test = options.test ?? (await getQuoteSettings()).test;
   const knowledgeBase = await getKnowledgeBase();
-  const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled: true });
+  const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled: true, quoteTestMode: test });
   const contents = buildChatHistory(await getRecentMessages(lead.id));
   contents.push({
     role: "user",
@@ -296,9 +332,10 @@ export async function runQuoteFromConversation(lead: Lead, options: { test?: boo
         text:
           "[INSTRUÇÃO INTERNA, não é mensagem do cliente] Um atendente pediu para você enviar o orçamento agora, com o que já foi conversado. " +
           "Leia a conversa inteira, junte o nome, as molduras (modelo ou largura x altura) com a metragem linear de cada uma e se quer instalação, " +
-          "e chame solicitar_orcamento_moldura UMA vez. Se o pedido for simples e a ferramenta devolver o link, escreva uma mensagem curta ao " +
-          "cliente enviando o link do orçamento (sem citar valores). Se faltar algum dado, pergunte só o que falta. Se for complexo, avise que a " +
-          "equipe monta e transfira.",
+          "e chame solicitar_orcamento_moldura UMA vez. " +
+          (test
+            ? "MODO TESTE: lance o pedido mesmo que seja grande ou tenha instalação (o orçamento NÃO vai ao cliente). Se faltar algum dado, escreva a pergunta que faria ao cliente."
+            : "Se o pedido for simples e a ferramenta devolver o link, escreva uma mensagem curta ao cliente enviando o link do orçamento (sem citar valores). Se faltar algum dado, pergunte só o que falta. Se for complexo, avise que a equipe monta e transfira."),
       },
     ],
   });
