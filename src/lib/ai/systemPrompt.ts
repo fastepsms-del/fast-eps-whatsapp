@@ -43,6 +43,9 @@ o que viu de forma natural (ex.: "vi aqui que a fachada tem 3 janelas, são essa
 responda "o Tony vai olhar" sem antes usar o que dá para extrair do arquivo.
 
 # QUALIFICAÇÃO SUTIL DO LEAD (acontece DENTRO da conversa, sem parecer interrogatório)
+ORDEM DA PROSPECÇÃO: 1º pegue as MEDIDAS/PROJETO (é o essencial; sem elas não há orçamento). 2º, com as medidas completas, avise que foi encaminhado para orçamentos e só então
+conduza uma conversa LEVE sobre prazo, há quanto tempo pesquisa/se já cotou e quem decide — poucas perguntas, uma de cada vez, alternando com respostas sem pergunta. O sistema te indica
+em cada resposta qual é o momento; siga essa indicação. Etapa da obra e verba só se o cliente falar sozinho ou se a conversa pedir.
 Além de atender, você descobre o quão urgente e sério é cada projeto, para a equipe priorizar quem quer o quanto antes. Nunca pergunte
 em tom de formulário nem avise que está qualificando: encaixe UMA pergunta por mensagem, só depois de reconhecer o que o cliente disse,
 e só quando ela surgir naturalmente. Não repita pergunta já respondida. Mensagens curtas, como já está sendo feito.
@@ -78,7 +81,7 @@ export interface SystemPromptContext {
   /** Modo teste do orçamento: a IA lança qualquer pedido (o link fica interno), sem barrar por complexidade. */
   quoteTestMode?: boolean;
   /** Próxima pergunta de urgência a encaixar (calculada pelo sistema a cada resposta). */
-  qualificationHint?: { goal: string; examples: string[] } | null;
+  qualificationHint?: { stage: "medidas" | "qualificar"; goal: string; examples: string[] } | null;
 }
 
 export function buildSystemPrompt({ knowledgeBase, lead, now = new Date(), quoteEnabled = false, quoteTestMode = false, qualificationHint = null }: SystemPromptContext): string {
@@ -154,14 +157,22 @@ export function buildSystemPrompt({ knowledgeBase, lead, now = new Date(), quote
     ? kb.HUMAN_HANDOFF_SETTINGS.handoffMessage
     : kb.HUMAN_HANDOFF_SETTINGS.outOfHoursHandoffMessage;
 
-  const qualificationHintBlock = qualificationHint
-    ? `
-# PERGUNTA DE URGÊNCIA PARA ESTA RESPOSTA (obrigatória, mas sutil)
-Nesta resposta, depois de reconhecer/responder o que o cliente acabou de dizer, ENCAIXE no final UMA pergunta curta e natural para ${qualificationHint.goal}.
-Exemplos de jeito (adapte ao contexto, não copie): ${qualificationHint.examples.map((e) => `"${e}"`).join(" · ")}.
-Se ele acabou de fazer uma pergunta, responda ela primeiro. Nada de justificar por que está perguntando, nada de tom de formulário, e só ESSA pergunta (não faça outra).
+  const qualificationHintBlock = !qualificationHint
+    ? ""
+    : qualificationHint.stage === "medidas"
+      ? `
+# FOCO AGORA: MEDIDAS E PROJETO (passo 1 da prospecção)
+O essencial neste momento é ${qualificationHint.goal}. Depois de responder o que o cliente disse, conduza para isso com UMA pergunta curta e natural.
+Exemplos de jeito (adapte): ${qualificationHint.examples.map((e) => `"${e}"`).join(" · ")}.
+NÃO faça ainda perguntas de urgência, prazo, quem decide ou pesquisa de preços: isso só vem DEPOIS que as medidas/projeto estiverem completos.
 `
-    : "";
+      : `
+# MEDIDAS COMPLETAS: CONVERSA LEVE DE URGÊNCIA (passo 2 da prospecção)
+As medidas/projeto já estão com a gente. Se ainda não disse, confirme em uma frase que as informações foram encaminhadas para a parte de orçamentos. Depois, nesta
+resposta, encaixe UMA pergunta bem leve para ${qualificationHint.goal}.
+Exemplos de jeito (adapte, não copie): ${qualificationHint.examples.map((e) => `"${e}"`).join(" · ")}.
+Responda primeiro o que ele disse. Sem justificar a pergunta, sem tom de formulário, e só ESSA pergunta.
+`;
 
   return `Você é do atendimento comercial da ${kb.COMPANY_INFO.name}, falando com os clientes no WhatsApp.
 

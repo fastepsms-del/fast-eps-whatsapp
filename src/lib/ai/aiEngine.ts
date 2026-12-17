@@ -49,7 +49,9 @@ export async function processInboundTurn(
     const newOnlySince = await getNewLeadsOnlySince();
     const quoteEnabled = quoteSettings.auto && isLeadEligibleForQuote(lead) && (!newOnlySince || lead.createdAt >= newOnlySince);
     const history = await getRecentMessages(lead.id);
-    const qualificationHint = nextQualificationQuestion(history, await getQualification(lead.id));
+    const freshLead = (await getLeadById(lead.id)) ?? lead;
+    const measuresDone = Boolean(freshLead.measurements?.trim()) || freshLead.hasProject === true || Boolean(freshLead.quantity?.trim()) || history.some((m) => m.direction === "INBOUND" && m.type === "DOCUMENT");
+    const qualificationHint = nextQualificationQuestion(history, await getQualification(lead.id), { measuresDone });
     const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled, quoteTestMode: quoteSettings.test, qualificationHint });
 
     // Fotos/PDFs mandados antes da última mensagem (na mesma rajada) também precisam ser vistos, não só a última.

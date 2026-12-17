@@ -2,7 +2,7 @@ import type { Message } from "@prisma/client";
 import type { Qualification } from "./qualificationStore";
 
 interface Signal {
-  key: "prazo" | "pesquisa" | "decisao" | "etapa" | "verba";
+  key: "prazo" | "pesquisa" | "decisao";
   asked: RegExp; // a IA já tocou neste assunto nas mensagens dela?
   known: (q: Qualification | null) => boolean; // a nota já tem resposta?
   goal: string;
@@ -34,38 +34,48 @@ const SIGNALS: Signal[] = [
     goal: "descobrir se o cliente decide sozinho ou se mais alguém participa (sócio, cônjuge, engenheiro, arquiteto)",
     examples: ["Mais alguém participa da escolha, tipo engenheiro ou arquiteto? Posso mandar um resumo pra facilitar.", "É você mesmo que decide ou tem mais alguém junto nessa?"],
   },
-  {
-    key: "etapa",
-    asked: /reboco|em que fase|etapa|j[aá] (come[cç]ou|est[aá] pronta)|obra (j[aá]|est[aá])/i,
-    known: (q) => isKnown(q?.stage),
-    goal: "descobrir em que etapa está (reforma de fachada já existente, ou obra com reboco/estrutura pronto, em andamento ou por vir)",
-    examples: ["A parte do reboco já está pronta ou ainda vai fazer?", "É reforma da fachada que já existe ou obra nova?"],
-  },
-  {
-    key: "verba",
-    asked: /s[oó] pra se planejar|pegando (os )?valores|j[aá] pensa em fechar|valor separado|verba/i,
-    known: (q) => isKnown(q?.budget),
-    goal: "sentir se o cliente está só planejando ou já pensa em fechar (sem perguntar valor nem pressionar)",
-    examples: ["Você está pegando os valores só pra se planejar ou já pensa em fechar logo?"],
-  },
 ];
 
+export interface QuestionPlan {
+  /** "medidas": ainda falta medida/projeto (essencial). "qualificar": medidas ok, agora a conversa leve de urgência. */
+  stage: "medidas" | "qualificar";
+  goal: string;
+  examples: string[];
+  key: string;
+}
+
 /**
- * Qual sinal de urgência a IA deve puxar AGORA, de forma sutil. Pula o que a nota já respondeu e o que a IA já perguntou nas
- * últimas mensagens dela (não repete). Devolve null quando já passou por todos ou quando não é hora de perguntar.
+ * Passo a passo da prospecção:
+ *  1) MEDIDAS/PROJETO primeiro (essencial) — sem perguntas de urgência ainda.
+ *  2) Com as medidas completas: avisa que foi para a parte de orçamentos e começa a qualificar de forma leve
+ *     (prazo, pesquisa de preços e quem decide), UMA pergunta por vez, alternando com respostas normais (nada de interrogatório).
  */
-export function nextQualificationQuestion(history: Message[], qualification: Qualification | null): { goal: string; examples: string[]; key: string } | null {
-  const outbound = history.filter((m) => m.direction === "OUTBOUND" && m.type !== "SYSTEM" && m.content);
-  const inboundCount = history.filter((m) => m.direction === "INBOUND").length;
+export function nextQualificationQuestion(history: Message[], qualification: Qualification | null, opts: { measuresDone: boolean }): QuestionPlan | null {
+  const visible = history.filter((m) => m.type !== "SYSTEM");
+  const inboundCount = visible.filter((m) => m.direction === "INBOUND").length;
   // Conversa recém-aberta (só um "oi"): primeiro entende o que ele quer.
   if (inboundCount < 2) return null;
-  // Não empilha: se a última mensagem da IA já foi uma pergunta de qualificação e o cliente ainda não respondeu, espera.
-  const last = history.filter((m) => m.type !== "SYSTEM").at(-1);
-  if (last?.direction === "OUTBOUND") return null;
+  // Não empilha: se a última mensagem foi da IA, espera o cliente.
+  if (visible.at(-1)?.direction === "OUTBOUND") return null;
+
+  if (!opts.measuresDone) {
+    return {
+      stage: "medidas",
+      key: "medidas",
+      goal: "conseguir as MEDIDAS (ou o projeto/foto do local), que é o essencial agora",
+      examples: ["Você já tem as medidas ou o projeto em mãos? Se tiver, pode mandar por aqui.", "Se ainda não mediu, sem problema: me manda uma foto do local que a gente vê como ajudar."],
+    };
+  }
+
+  const outbound = visible.filter((m) => m.direction === "OUTBOUND" && m.content);
+  // Ritmo leve: se na última resposta a IA já fez pergunta de qualificação, esta resposta vai sem pergunta nova.
+  const lastTwo = outbound.slice(-1);
+  if (SIGNALS.some((sig) => lastTwo.some((m) => sig.asked.test(m.content ?? "")))) return null;
+
   for (const signal of SIGNALS) {
     if (signal.known(qualification)) continue;
     if (outbound.some((m) => signal.asked.test(m.content ?? ""))) continue;
-    return { goal: signal.goal, examples: signal.examples, key: signal.key };
+    return { stage: "qualificar", goal: signal.goal, examples: signal.examples, key: signal.key };
   }
   return null;
 }
