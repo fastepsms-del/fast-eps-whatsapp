@@ -22,6 +22,9 @@ const NO_TOOLS_NOTE =
   "\n\n[IMPORTANTE: nesta resposta NÃO existem ferramentas. Escreva SOMENTE a mensagem para o cliente. NUNCA escreva nomes de ferramentas " +
   "nem chamadas como classify_message(...), update_lead(...), set_lead_status(...) ou request_human_handoff(...).]";
 
+/** Segunda chamada (só escrever a mensagem): as ferramentas ficam declaradas (o histórico tem chamadas), mas é PROIBIDO chamá-las. */
+const NO_CALLS = { functionCallingConfig: { mode: FunctionCallingConfigMode.NONE } };
+
 export interface ProcessTurnResult {
     replyText: string;
     handedOff: boolean;
@@ -80,8 +83,8 @@ export async function processInboundTurn(
         // Segunda chamada só para escrever o texto: sem ferramentas, para o modelo não devolver só chamadas de função de novo.
         const followUp = await generateContentResilient({
                 contents: [...contents, modelTurn, { role: "user", parts: toolResultParts }],
-                config: { ...config, systemInstruction: `${systemPrompt}${NO_TOOLS_NOTE}`, tools: undefined, toolConfig: undefined },
-        });
+                config: { ...config, systemInstruction: `${systemPrompt}${NO_TOOLS_NOTE}`, toolConfig: NO_CALLS },
+        }, { requireText: true });
         replyText = sanitizeReply(followUp.text ?? "");
   }
 
@@ -385,8 +388,8 @@ export async function runQuoteFromConversation(lead: Lead, options: { test?: boo
   if (history !== contents && !options.skipReply) {
     const final = await generateContentResilient({
       contents: history,
-      config: { ...config, systemInstruction: `${systemPrompt}${NO_TOOLS_NOTE}`, tools: undefined, toolConfig: undefined },
-    });
+      config: { ...config, systemInstruction: `${systemPrompt}${NO_TOOLS_NOTE}`, toolConfig: NO_CALLS },
+    }, { requireText: true });
     replyText = sanitizeReply(final.text ?? "") || replyText;
   }
   if (options.skipReply) return { replyText: replyText || "", quoteSent, test };
@@ -443,7 +446,7 @@ export async function generateOnDemandReply(lead: Lead): Promise<string> {
       },
     ],
   });
-  const response = await generateContentResilient({ contents, config: { systemInstruction: `${systemPrompt}${NO_TOOLS_NOTE}`, maxOutputTokens: MAX_RESPONSE_TOKENS } });
+  const response = await generateContentResilient({ contents, config: { systemInstruction: `${systemPrompt}${NO_TOOLS_NOTE}`, maxOutputTokens: MAX_RESPONSE_TOKENS } }, { requireText: true });
   const text = sanitizeReply(response.text ?? "");
   if (!text) throw new Error("IA não retornou texto de resposta");
   return text;
@@ -478,7 +481,7 @@ export async function generateFollowUpText(lead: Lead): Promise<string | null> {
   const response = await generateContentResilient({
     contents,
     config: { systemInstruction: `${systemPrompt}${NO_TOOLS_NOTE}`, maxOutputTokens: MAX_RESPONSE_TOKENS },
-  });
+  }, { requireText: true });
   const text = sanitizeReply(response.text ?? "");
   if (!text || /^nenhum\b/i.test(text)) return null;
   return text;
@@ -514,7 +517,7 @@ export async function summarizeForQueue(lead: Lead): Promise<QueueSummary> {
   const response = await generateContentResilient({
     contents,
     config: { systemInstruction: "Você organiza dados de atendimentos da Fast EPS (molduras em EPS e painel monolítico) para a equipe de orçamentos. Responda só com JSON válido.", maxOutputTokens: MAX_RESPONSE_TOKENS },
-  });
+  }, { requireText: true });
   const raw = (response.text ?? "").trim();
   const match = raw.match(/\{[\s\S]*\}/);
   if (match) {
