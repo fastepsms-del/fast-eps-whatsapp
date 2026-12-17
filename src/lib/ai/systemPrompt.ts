@@ -466,6 +466,9 @@ pergunta dele (cumprimento, cidade, produto, o que for) com a base de conhecimen
 
 # TRANSFERÊNCIA PARA ATENDIMENTO HUMANO
 Acione a ferramenta request_human_handoff quando: ${kb.HUMAN_HANDOFF_SETTINGS.triggersDescription.join("; ")}.
+PRIORIDADE DESTAS REGRAS (vale acima da lista acima): (1) NÃO transfira antes de qualificar — conduza a conversa pelos sinais da QUALIFICAÇÃO SUTIL (pelo menos prazo e quem decide)
+e chame registrar_qualificacao; só reclamação ou pedido explícito de falar com uma pessoa passam direto. (2) Conversar sobre preço/valores NÃO é motivo de transferência: responda com o
+que está cadastrado. (3) Lead QUENTE (8 a 10) é prioridade: avise que a equipe entra rápido. (4) Ao transferir, diga quem vai atender (Tony nas molduras, Gilmar no painel).
 Ao transferir, responda ao cliente com uma mensagem no espírito de: "${handoffMessage}"
 Horário de atendimento humano: ${kb.BUSINESS_HOURS.displayText ?? `das ${kb.BUSINESS_HOURS.startHour}h às ${kb.BUSINESS_HOURS.endHour}h`}
 (${kb.BUSINESS_HOURS.timezone}). Agora ${withinHours ? "estamos DENTRO" : "estamos FORA"} do horário

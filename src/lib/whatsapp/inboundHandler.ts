@@ -7,7 +7,8 @@ import { earliestPriorConversation } from "./priorHistory";
 import { applyHumanHandoff, findOrCreateLeadByPhone, touchLeadInbound, touchLeadOutbound } from "@/lib/leads/leadService";
 import { recordMessage } from "@/lib/conversation/messageService";
 import { getNewLeadsOnlySince, isAiOptedIn, isAiPaused } from "@/lib/aiSwitch";
-import { processInboundTurn } from "@/lib/ai/aiEngine";
+import { processInboundTurn, qualifyFromConversation } from "@/lib/ai/aiEngine";
+import { getQualification } from "@/lib/qualification/qualificationStore";
 
 const STALE_MESSAGE_MS = 10 * 60 * 1000;
 const BURST_WAIT_MS = 8000; // espera a sequência de mensagens do cliente acabar
@@ -48,6 +49,7 @@ export async function handleStatusUpdate(status: StatusUpdate): Promise<void> {
 }
 
 export async function handleInboundMessage(message: Parameters<typeof mapInboundMessage>[0], profileName?: string): Promise<void> {
+  const startedAt = Date.now();
   // Idempotência: o provedor pode reenviar o mesmo evento de webhook.
   const alreadyProcessed = await prisma.message.findUnique({ where: { whatsappMessageId: message.id } });
   if (alreadyProcessed) {
@@ -144,4 +146,15 @@ export async function handleInboundMessage(message: Parameters<typeof mapInbound
 
   await sendAndRecordReply(lead.id, lead.phone, replyText);
   await touchLeadOutbound(lead.id);
+
+  // Depois de responder: garante a nota de qualificação no CRM (só se sobrar tempo e se ainda não foi avaliada há pouco).
+  if (Date.now() - startedAt < 28_000) {
+    try {
+      const existing = await getQualification(lead.id);
+      const stale = !existing || Date.now() - existing.updatedAt.getTime() > 10 * 60_000;
+      if (stale) await qualifyFromConversation(lead);
+    } catch (error) {
+      await logEvent({ scope: "ai", level: "warn", message: `Qualificação automática não concluída: ${String(error).slice(0, 160)}`, metadata: { leadId: lead.id } });
+    }
+  }
 }

@@ -432,7 +432,7 @@ export const DEFAULT_KNOWLEDGE_BASE: KnowledgeBase = {
       "Dúvida sobre instalação não confirmada",
       "Orçamento personalizado",
       "Intenção clara de compra que depende de intervenção humana",
-      "Já temos as medidas/projeto, a resposta sobre instalação e o nome do cliente (qualificação completa)",
+      "Qualificação feita (prazo e quem decide perguntados) e já temos medidas/projeto, resposta sobre instalação e o nome do cliente",
     ],
   },
 

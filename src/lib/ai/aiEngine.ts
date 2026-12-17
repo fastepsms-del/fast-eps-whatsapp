@@ -13,7 +13,7 @@ import { getQuoteSettings } from "@/lib/quote/quoteSettings";
 import { recordQuoteRequest } from "@/lib/quote/quoteLog";
 import { getNewLeadsOnlySince } from "@/lib/aiSwitch";
 import { recordActivity } from "@/lib/activity/aiActivity";
-import { saveQualification, temperatureFor, PRIORITY_VALUES } from "@/lib/qualification/qualificationStore";
+import { getQualification, saveQualification, temperatureFor, PRIORITY_VALUES } from "@/lib/qualification/qualificationStore";
 import { applyHumanHandoff, applyLeadStatus, applyLeadUpdate, getLeadById } from "@/lib/leads/leadService";
 import { logEvent } from "@/lib/logger";
 
@@ -245,27 +245,7 @@ async function executeFunctionCalls(
                             break;
                 }
                 case "registrar_qualificacao": {
-                            const q = args as unknown as RegistrarQualificacaoArgs;
-                            const priority = (PRIORITY_VALUES as readonly string[]).includes(q.prioridade) ? q.prioridade : "PESQUISANDO";
-                            const score = Math.max(0, Math.min(10, Math.round(Number(q.nota) || 0)));
-                            const clean = (v?: string) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 300) : null);
-                            const { previous } = await saveQualification({
-                                      leadId: lead.id,
-                                      priority,
-                                      score,
-                                      summary: clean(q.resumo),
-                                      deadline: clean(q.prazo),
-                                      stage: clean(q.etapa),
-                                      budget: clean(q.verba),
-                                      decision: clean(q.decisao),
-                                      quotes: clean(q.cotacao),
-                                      resumeDate: clean(q.data_retomada),
-                                      nextAction: clean(q.proxima_acao),
-                            });
-                            await applyLeadUpdate(lead.id, { temperature: temperatureFor(priority) });
-                            if (previous !== priority) {
-                                      await recordActivity({ leadId: lead.id, kind: "QUALIFICACAO", title: `Qualificação: ${priority} (${score}/10)`, detail: `${clean(q.resumo) ?? ""}\nPróxima ação: ${clean(q.proxima_acao) ?? "—"}` });
-                            }
+                            await applyQualification(lead.id, args as unknown as RegistrarQualificacaoArgs);
                             results.push(functionResponsePart(call, { output: "qualificação registrada" }));
                             break;
                 }
@@ -278,6 +258,15 @@ async function executeFunctionCalls(
                                       results.push(functionResponsePart(call, {
                                                 status: "falta_localizacao",
                                                 instrucao: "Ainda não sabemos de onde é a obra. NÃO transfira agora: pergunte a cidade (Campo Grande ou outra cidade de MS?) e, quando o cliente responder, registre com update_lead e só então transfira.",
+                                      }));
+                                      break;
+                            }
+                            // Antes de passar para a equipe, qualifica: precisa ter nota registrada OU já ter perguntado prazo/decisão. Reclamação e pedido
+                            // explícito de falar com uma pessoa não esperam.
+                            if (typedArgs.category !== "RECLAMACAO" && typedArgs.category !== "PEDIDO_EXPLICITO" && !(await getQualification(lead.id)) && !(await askedQualificationRecently(lead.id))) {
+                                      results.push(functionResponsePart(call, {
+                                                status: "falta_qualificacao",
+                                                instrucao: "Antes de transferir, qualifique de forma sutil: pergunte (UMA pergunta, dentro da conversa) para quando o cliente quer a fachada pronta ou quem decide a compra. Registre com registrar_qualificacao e só então transfira.",
                                       }));
                                       break;
                             }
@@ -395,6 +384,12 @@ export async function runQuoteFromConversation(lead: Lead, options: { test?: boo
   if (options.skipReply) return { replyText: replyText || "", quoteSent, test };
   if (!replyText) throw new Error("IA não retornou texto de resposta");
   return { replyText, quoteSent, test };
+}
+
+/** A IA já perguntou sobre prazo, quem decide ou pesquisa de valores nas últimas mensagens? */
+async function askedQualificationRecently(leadId: string): Promise<boolean> {
+  const recent = await getRecentMessages(leadId, 10);
+  return recent.some((m) => m.direction === "OUTBOUND" && m.type !== "SYSTEM" && /pra quando|para quando|prazo|quanto tempo|quem decide|mais alguém|engenheiro|arquiteto|há quanto tempo|outros lugares|outro lugar|já cotou|já viu valores|pegando (os )?valores/i.test(m.content ?? ""));
 }
 
 /** A IA já perguntou a cidade/local da obra nas últimas mensagens? Evita travar a transferência num cliente que não responde. */
@@ -532,4 +527,61 @@ export async function summarizeForQueue(lead: Lead): Promise<QueueSummary> {
   }
   if (!raw) throw new Error("IA não retornou o resumo");
   return { nome: null, cidade: null, resumo: raw.replace(/```(?:json)?/g, "").trim().slice(0, 1500) };
+}
+
+
+/** Grava a qualificação (nota/prioridade/sinais), ajusta a temperatura do CRM e registra na linha do tempo quando a prioridade muda. */
+export async function applyQualification(leadId: string, q: RegistrarQualificacaoArgs): Promise<void> {
+  const priority = (PRIORITY_VALUES as readonly string[]).includes(q.prioridade) ? q.prioridade : "PESQUISANDO";
+  const score = Math.max(0, Math.min(10, Math.round(Number(q.nota) || 0)));
+  const clean = (v?: string) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 300) : null);
+  const { previous } = await saveQualification({
+    leadId,
+    priority,
+    score,
+    summary: clean(q.resumo),
+    deadline: clean(q.prazo),
+    stage: clean(q.etapa),
+    budget: clean(q.verba),
+    decision: clean(q.decisao),
+    quotes: clean(q.cotacao),
+    resumeDate: clean(q.data_retomada),
+    nextAction: clean(q.proxima_acao),
+  });
+  await applyLeadUpdate(leadId, { temperature: temperatureFor(priority) });
+  if (previous !== priority) {
+    await recordActivity({ leadId, kind: "QUALIFICACAO", title: `Qualificação: ${priority} (${score}/10)`, detail: `${clean(q.resumo) ?? ""}\nPróxima ação: ${clean(q.proxima_acao) ?? "—"}` });
+  }
+}
+
+/**
+ * Garantia de que TODO lead ganha nota no CRM, mesmo que o modelo da conversa não chame a ferramenta: uma leitura separada da conversa
+ * (só texto, leve) preenche prazo, etapa, verba, decisão e cotação e calcula a nota. Roda depois da resposta ao cliente.
+ */
+export async function qualifyFromConversation(lead: Lead): Promise<void> {
+  const history = await getRecentMessages(lead.id, 40);
+  const contents = buildChatHistory(history);
+  contents.push({
+    role: "user",
+    parts: [
+      {
+        text:
+          "[INSTRUÇÃO INTERNA, não é mensagem do cliente] Avalie a urgência deste lead pela conversa e responda SOMENTE com JSON: " +
+          '{"prioridade":"QUENTE|MORNO|PLANEJANDO|PESQUISANDO","nota":0-10,"resumo":"o que quer, em uma frase","prazo":"...","etapa":"...","verba":"...","decisao":"...","cotacao":"...","data_retomada":"data ou sem data","proxima_acao":"o que o humano deve fazer"}. ' +
+          "Pontue 0, 1 ou 2 por sinal (prazo: até 30 dias=2, 1 a 3 meses=1, mais de 3 meses/indefinido=0; etapa: pronto para receber=2, em andamento=1, não começou=0; " +
+          "verba: definida=2, vai juntar/financiar=1, não sabe=0; decisão: decide sozinho=2, precisa de mais uma pessoa=1, vários decisores=0; " +
+          "cotação: já tem projeto e medidas e está comparando=2, só coletando valores=1, sem projeto e sem medidas=0). Some tudo (0 a 10): 8-10 QUENTE, 5-7 MORNO, 3-4 PLANEJANDO, 0-2 PESQUISANDO. " +
+          'Use "não perguntado" para o que a conversa não revelou. Foto ou projeto enviado não torna o lead quente. Não escreva nada fora do JSON.',
+      },
+    ],
+  });
+  const response = await generateContentResilient(
+    { contents, config: { systemInstruction: "Você avalia a urgência de leads da Fast EPS (molduras e painel monolítico em EPS). Responda só com JSON válido.", maxOutputTokens: MAX_RESPONSE_TOKENS } },
+    { requireText: true },
+  );
+  const match = (response.text ?? "").match(/\{[\s\S]*\}/);
+  if (!match) throw new Error("avaliação sem JSON");
+  const parsed = JSON.parse(match[0]) as Partial<RegistrarQualificacaoArgs>;
+  if (!parsed.prioridade || parsed.nota === undefined) throw new Error("avaliação incompleta");
+  await applyQualification(lead.id, parsed as RegistrarQualificacaoArgs);
 }
