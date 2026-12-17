@@ -13,6 +13,7 @@ import { getQuoteSettings } from "@/lib/quote/quoteSettings";
 import { recordQuoteRequest } from "@/lib/quote/quoteLog";
 import { getNewLeadsOnlySince } from "@/lib/aiSwitch";
 import { recordActivity } from "@/lib/activity/aiActivity";
+import { nextQualificationQuestion } from "@/lib/qualification/nextQuestion";
 import { getQualification, saveQualification, temperatureFor, PRIORITY_VALUES } from "@/lib/qualification/qualificationStore";
 import { applyHumanHandoff, applyLeadStatus, applyLeadUpdate, getLeadById } from "@/lib/leads/leadService";
 import { logEvent } from "@/lib/logger";
@@ -47,9 +48,10 @@ export async function processInboundTurn(
     const quoteSettings = await getQuoteSettings();
     const newOnlySince = await getNewLeadsOnlySince();
     const quoteEnabled = quoteSettings.auto && isLeadEligibleForQuote(lead) && (!newOnlySince || lead.createdAt >= newOnlySince);
-    const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled, quoteTestMode: quoteSettings.test });
+    const history = await getRecentMessages(lead.id);
+    const qualificationHint = nextQualificationQuestion(history, await getQualification(lead.id));
+    const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled, quoteTestMode: quoteSettings.test, qualificationHint });
 
-  const history = await getRecentMessages(lead.id);
     // Fotos/PDFs mandados antes da última mensagem (na mesma rajada) também precisam ser vistos, não só a última.
     const earlierMedia = await loadMediaOverrides(history, { afterLastReply: true, skipMessageId: inboundMessageId, max: 3 });
     const contents = buildChatHistory(history, [{ messageId: inboundMessageId, parts: currentMessageParts }, ...earlierMedia]);

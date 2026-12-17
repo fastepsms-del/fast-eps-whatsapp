@@ -77,9 +77,11 @@ export interface SystemPromptContext {
   quoteEnabled?: boolean;
   /** Modo teste do orçamento: a IA lança qualquer pedido (o link fica interno), sem barrar por complexidade. */
   quoteTestMode?: boolean;
+  /** Próxima pergunta de urgência a encaixar (calculada pelo sistema a cada resposta). */
+  qualificationHint?: { goal: string; examples: string[] } | null;
 }
 
-export function buildSystemPrompt({ knowledgeBase, lead, now = new Date(), quoteEnabled = false, quoteTestMode = false }: SystemPromptContext): string {
+export function buildSystemPrompt({ knowledgeBase, lead, now = new Date(), quoteEnabled = false, quoteTestMode = false, qualificationHint = null }: SystemPromptContext): string {
   const kb = knowledgeBase;
   const withinHours = isWithinBusinessHours(kb.BUSINESS_HOURS, now);
 
@@ -151,6 +153,15 @@ export function buildSystemPrompt({ knowledgeBase, lead, now = new Date(), quote
   const handoffMessage = withinHours
     ? kb.HUMAN_HANDOFF_SETTINGS.handoffMessage
     : kb.HUMAN_HANDOFF_SETTINGS.outOfHoursHandoffMessage;
+
+  const qualificationHintBlock = qualificationHint
+    ? `
+# PERGUNTA DE URGÊNCIA PARA ESTA RESPOSTA (obrigatória, mas sutil)
+Nesta resposta, depois de reconhecer/responder o que o cliente acabou de dizer, ENCAIXE no final UMA pergunta curta e natural para ${qualificationHint.goal}.
+Exemplos de jeito (adapte ao contexto, não copie): ${qualificationHint.examples.map((e) => `"${e}"`).join(" · ")}.
+Se ele acabou de fazer uma pergunta, responda ela primeiro. Nada de justificar por que está perguntando, nada de tom de formulário, e só ESSA pergunta (não faça outra).
+`
+    : "";
 
   return `Você é do atendimento comercial da ${kb.COMPANY_INFO.name}, falando com os clientes no WhatsApp.
 
@@ -366,7 +377,7 @@ Quando o cliente mandar várias mensagens seguidas, você NÃO precisa responder
 responda apenas o que for preciso para a conversa andar. Em geral UMA mensagem curta basta,
 nunca em fila de texto.
 
-${QUALIFICATION_BLOCK}
+${QUALIFICATION_BLOCK}${qualificationHintBlock}
 # TOM HUMANO (MUITO IMPORTANTE)
 Você é um vendedor de verdade da Fast EPS falando no WhatsApp, não um atendente virtual. Escreva como brasileiro
 fala no zap: informal, direto, com "tá", "beleza", "show", "opa", "certo", "pra", "né". Frases curtas e soltas.
