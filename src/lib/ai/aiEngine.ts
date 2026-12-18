@@ -471,7 +471,7 @@ export async function generateOnDemandReply(lead: Lead): Promise<string> {
  * Escreve um follow-up sob medida lendo a conversa inteira. Devolve null quando não vale a pena
  * insistir (cliente recusou, já fechou, assunto encerrado ou transferido para humano).
  */
-export async function generateFollowUpText(lead: Lead): Promise<string | null> {
+export async function generateFollowUpText(lead: Lead, options: { focus?: "orcamento" } = {}): Promise<string | null> {
   const knowledgeBase = await getKnowledgeBase();
   const systemPrompt = buildSystemPrompt({ knowledgeBase, lead });
   const history = await getRecentMessages(lead.id);
@@ -488,7 +488,10 @@ export async function generateFollowUpText(lead: Lead): Promise<string | null> {
           "Responda somente NENHUM se: o cliente já aceitou a proposta/orçamento ou já fechou, já pagou ou recebeu o produto, " +
           "já recusou ou disse que não tem interesse, o assunto se encerrou naturalmente, a equipe já está combinando algo " +
           "com ele, ou você não tem contexto suficiente para saber se faz sentido insistir. Na dúvida, NENHUM. " +
-          "Mensagem curta (no máximo 2 frases), com um convite simples e natural para retomar, sem interrogatório.",
+          "Mensagem curta (no máximo 2 frases), com um convite simples e natural para retomar, sem interrogatório." +
+          (options.focus === "orcamento"
+            ? " FOCO: follow-up de ORÇAMENTO. Retome perguntando se conseguiu analisar o orçamento e se ficou alguma dúvida (valores, prazo, entrega); se havia uma ligação combinada, lembre dela de forma leve. Nunca cite valores."
+            : ""),
       },
     ],
   });
@@ -567,6 +570,10 @@ export async function applyQualification(leadId: string, q: RegistrarQualificaca
     quotes: clean(q.cotacao),
     resumeDate: clean(q.data_retomada),
     nextAction: clean(q.proxima_acao),
+    callStatus: q.aceitou_ligacao && ["SIM", "NAO", "PENDENTE"].includes(q.aceitou_ligacao) ? q.aceitou_ligacao : null,
+    callReason: clean(q.motivo_recusa),
+    callPeriod: clean(q.periodo_ligacao),
+    shortSummary: clean(q.resumo_curto),
   });
   await applyLeadUpdate(leadId, { temperature: temperatureFor(priority) });
   if (previous !== priority) {
@@ -587,7 +594,7 @@ export async function qualifyFromConversation(lead: Lead): Promise<void> {
       {
         text:
           "[INSTRUÇÃO INTERNA, não é mensagem do cliente] Avalie a urgência deste lead pela conversa e responda SOMENTE com JSON: " +
-          '{"prioridade":"QUENTE|MORNO|PLANEJANDO|PESQUISANDO","nota":0-10,"resumo":"o que quer, em uma frase","prazo":"...","etapa":"...","verba":"...","decisao":"...","cotacao":"...","data_retomada":"data ou sem data","proxima_acao":"o que o humano deve fazer"}. ' +
+          '{"prioridade":"QUENTE|MORNO|PLANEJANDO|PESQUISANDO","nota":0-10,"resumo":"o que quer, em uma frase","prazo":"...","etapa":"...","verba":"...","decisao":"...","cotacao":"...","data_retomada":"data ou sem data","proxima_acao":"o que o humano deve fazer","aceitou_ligacao":"SIM|NAO|PENDENTE (o cliente aceitou a ligação de 15 a 20 min combinada para quando o orçamento sair? PENDENTE se ainda não foi oferecida ou não respondeu)","motivo_recusa":"se não aceitou, por quê (ou null)","periodo_ligacao":"manhã/tarde/horário combinado (ou null)","resumo_curto":"UMA frase para a equipe, ex.: Bem interessado, aceitou a ligação (tarde), prazo de 30 dias"}. ' +
           "Pontue 0, 1 ou 2 por sinal (prazo: até 30 dias=2, 1 a 3 meses=1, mais de 3 meses/indefinido=0; etapa: pronto para receber=2, em andamento=1, não começou=0; " +
           "verba: definida=2, vai juntar/financiar=1, não sabe=0; decisão: decide sozinho=2, precisa de mais uma pessoa=1, vários decisores=0; " +
           "cotação: já tem projeto e medidas e está comparando=2, só coletando valores=1, sem projeto e sem medidas=0). Some tudo (0 a 10): 8-10 QUENTE, 5-7 MORNO, 3-4 PLANEJANDO, 0-2 PESQUISANDO. " +

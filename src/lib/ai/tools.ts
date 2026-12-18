@@ -164,6 +164,10 @@ export const registrarQualificacaoTool: FunctionDeclaration = {
       cotacao: { type: Type.STRING, description: "Já cotou em outro lugar? Tem projeto/medidas? Ou 'não perguntado'" },
       data_retomada: { type: Type.STRING, description: "Data sugerida para retomar o contato, ou 'sem data'" },
       proxima_acao: { type: Type.STRING, description: "O que o humano deve fazer agora" },
+      aceitou_ligacao: { type: Type.STRING, enum: ["SIM", "NAO", "PENDENTE"], description: "O cliente aceitou a ligação de 15 a 20 min? PENDENTE se ainda não foi oferecida ou respondida" },
+      motivo_recusa: { type: Type.STRING, description: "Se não aceitou a ligação, o motivo dito por ele" },
+      periodo_ligacao: { type: Type.STRING, description: "Período ou horário combinado para a ligação (manhã, tarde, 10h...)" },
+      resumo_curto: { type: Type.STRING, description: "Uma frase para a equipe, ex.: 'Bem interessado, aceitou a ligação (tarde), prazo 30 dias'" },
     },
     required: ["prioridade", "nota", "resumo"],
   },
@@ -183,6 +187,10 @@ export interface RegistrarQualificacaoArgs {
   cotacao?: string;
   data_retomada?: string;
   proxima_acao?: string;
+  aceitou_ligacao?: "SIM" | "NAO" | "PENDENTE";
+  motivo_recusa?: string;
+  periodo_ligacao?: string;
+  resumo_curto?: string;
 }
 
 export const solicitarOrcamentoMolduraTool: FunctionDeclaration = {

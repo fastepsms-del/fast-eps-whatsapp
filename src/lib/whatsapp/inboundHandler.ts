@@ -151,7 +151,7 @@ export async function handleInboundMessage(message: Parameters<typeof mapInbound
   if (Date.now() - startedAt < 28_000) {
     try {
       const existing = await getQualification(lead.id);
-      const stale = !existing || Date.now() - existing.updatedAt.getTime() > 10 * 60_000;
+      const stale = !existing || Date.now() - existing.updatedAt.getTime() > 4 * 60_000;
       if (stale) await qualifyFromConversation(lead);
     } catch (error) {
       await logEvent({ scope: "ai", level: "warn", message: `Qualificação automática não concluída: ${String(error).slice(0, 160)}`, metadata: { leadId: lead.id } });

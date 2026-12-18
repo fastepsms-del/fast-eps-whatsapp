@@ -1,9 +1,9 @@
 /**
  * Janelas "pacatas" para mandar follow-up automático (horário de Campo Grande, UTC-4): quando o cliente costuma estar com o celular na mão
- * e sem pressa. Evita começo do expediente, almoço corrido e, principalmente, o fim da tarde (16h em diante), quando a pessoa está saindo do serviço.
- * Segunda a sexta. Dá para mudar por variável: FOLLOWUP_WINDOWS="9:30-11:30,13:30-15:30".
+ * e sem pressa. Evita começo do expediente, almoço corrido e, principalmente, o fim do expediente (aprox. 16h às 18h), quando a pessoa está saindo do serviço. À noite (a partir das 18h30) volta a ser horário tranquilo.
+ * Segunda a sexta. Dá para mudar por variável: FOLLOWUP_WINDOWS="9:30-11:30,13:30-15:45,18:30-20:00".
  */
-const DEFAULT_WINDOWS = "9:30-11:30,13:30-15:30";
+const DEFAULT_WINDOWS = "9:30-11:30,13:30-15:45,18:30-20:00";
 
 function parseWindows(): Array<[number, number]> {
   return (process.env.FOLLOWUP_WINDOWS ?? DEFAULT_WINDOWS)

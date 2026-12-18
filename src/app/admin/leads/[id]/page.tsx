@@ -55,6 +55,8 @@ const NOTICES: Record<string, string> = {
   orcamento_enviado: "Orçamento solicitado ao sistema e enviado ao cliente.",
   orcamento_nao_enviado: "A IA não enviou o orçamento: faltou algum dado (ela perguntou ao cliente) ou o pedido não é simples e foi para a equipe. Veja a conversa.",
   ligacao_registrada: "Ligação registrada na conversa (nota interna).",
+  followup_enviado: "Follow-up enviado ao cliente.",
+  followup_nao_vale: "A IA achou que não vale insistir agora (cliente já fechou, recusou ou a equipe está combinando algo). Nada foi enviado.",
   orcamento_teste_ok: "Orçamento de teste gerado. O link está na nota interna da conversa (o cliente não recebeu nada).",
   orcamento_teste_sem: "A IA não gerou o orçamento de teste (faltou dado ou pedido complexo). Veja a nota interna na conversa.",
   orcamento_indisponivel: "Integração de orçamento não está configurada.",
@@ -92,7 +94,7 @@ export default async function LeadDetailPage({
   const qualification = await getQualification(lead.id);
   const suggestedCloser = CLOSER_BY_PRODUCT[lead.productInterest];
   const quotesOn = quoteConfig() !== null;
-  const goodNotices = ["ligacao_registrada", "ia_respondeu", "ia_respondeu_agora", "orcamento_enviado", "orcamento_teste_ok"];
+  const goodNotices = ["followup_enviado", "ligacao_registrada", "ia_respondeu", "ia_respondeu_agora", "orcamento_enviado", "orcamento_teste_ok"];
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -154,6 +156,11 @@ export default async function LeadDetailPage({
                 {awaitingReply ? "IA responder agora" : "IA responder de novo"}
               </button>
             </form>
+            <form action={`/api/admin/leads/${lead.id}/followup-now`} method="POST">
+              <button type="submit" className="btn-ghost" title="A IA lê a conversa e manda o follow-up de orçamento agora (use se a rotina não mandou ou para testar)">
+                IA fazer follow-up de orçamento
+              </button>
+            </form>
             {quotesOn && (
               <>
                 <form action={`/api/admin/leads/${lead.id}/send-quote`} method="POST">
@@ -175,6 +182,28 @@ export default async function LeadDetailPage({
       </div>
 
       <div className="flex flex-col gap-4">
+        <div className="card p-5">
+          <h2 className="mb-3 text-sm font-bold text-slate-800">Resumo do atendimento</h2>
+          {!qualification ? (
+            <p className="text-sm text-slate-400">O resumo aparece depois que a IA avalia a conversa.</p>
+          ) : (
+            <div className="space-y-3 text-sm">
+              <p className="font-medium text-slate-800">{qualification.shortSummary ?? qualification.summary ?? "—"}</p>
+              <div className="flex flex-wrap gap-1.5">
+                <span
+                  className={`chip ${qualification.callStatus === "SIM" ? "bg-emerald-50 text-emerald-700" : qualification.callStatus === "NAO" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}
+                >
+                  📞 Ligação: {qualification.callStatus === "SIM" ? "aceitou" : qualification.callStatus === "NAO" ? "não aceitou" : "pendente"}
+                </span>
+                {qualification.callPeriod && <span className="chip bg-slate-100 text-slate-700">🕐 {qualification.callPeriod}</span>}
+                <span className="chip bg-slate-100 text-slate-700">{qualification.priority.charAt(0) + qualification.priority.slice(1).toLowerCase()} · {qualification.score}/10</span>
+              </div>
+              {qualification.callStatus === "NAO" && qualification.callReason && <p className="text-xs text-slate-500">Motivo: {qualification.callReason}</p>}
+              {qualification.nextAction && <p className="text-xs text-slate-500">Próxima ação: {qualification.nextAction}</p>}
+            </div>
+          )}
+        </div>
+
         <div className="card p-5">
           <h2 className="mb-3 text-sm font-bold text-slate-800">Equipe neste lead</h2>
           <dl className="space-y-2 text-sm">

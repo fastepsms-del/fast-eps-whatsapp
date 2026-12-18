@@ -326,11 +326,19 @@ export default async function AdminLeadsListPage({ searchParams }: { searchParam
                   <StatusBadge status={lead.status} handoff={lead.humanHandoff} />
                 </td>
                 <td className="px-4 py-3">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex max-w-[170px] flex-wrap items-center gap-1.5">
                     <TemperatureBadge temperature={lead.temperature} />
                     {qualifications.get(lead.id) && (
-                      <span className="chip bg-slate-100 text-slate-700" title={qualifications.get(lead.id)?.nextAction ?? "Nota de urgência da IA"}>
+                      <span className="chip bg-slate-100 text-slate-700" title={qualifications.get(lead.id)?.shortSummary ?? qualifications.get(lead.id)?.nextAction ?? "Nota de urgência da IA"}>
                         {qualifications.get(lead.id)?.score}/10
+                      </span>
+                    )}
+                    {qualifications.get(lead.id)?.callStatus && (
+                      <span
+                        className={`chip ${qualifications.get(lead.id)?.callStatus === "SIM" ? "bg-emerald-50 text-emerald-700" : qualifications.get(lead.id)?.callStatus === "NAO" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}
+                        title={qualifications.get(lead.id)?.callReason ?? qualifications.get(lead.id)?.callPeriod ?? ""}
+                      >
+                        📞 {qualifications.get(lead.id)?.callStatus === "SIM" ? "Aceitou" : qualifications.get(lead.id)?.callStatus === "NAO" ? "Recusou" : "Pendente"}
                       </span>
                     )}
                   </div>

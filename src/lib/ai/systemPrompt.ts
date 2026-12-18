@@ -67,7 +67,7 @@ Verba: definida=2, vai juntar/financiar=1, não sabe=0. Decisão: decide sozinho
 Cotação: já tem projeto e medidas e está comparando=2, só coletando valores=1, sem projeto e sem medidas=0.
 Total 8-10 = QUENTE (prioridade, humano em até 1 hora útil); 5-7 = MORNO (humano retoma em 24 h); 3-4 = PLANEJANDO (retomar antes da data citada);
 0-2 = PESQUISANDO (orçamento e acompanhamento leve). Quem enviou projeto ou fotos não é automaticamente quente: pontue pelos sinais.
-REGISTRO: sempre que descobrir um sinal novo, chame a ferramenta registrar_qualificacao com a nota atual, os sinais (use "não perguntado" quando faltar), a
+REGISTRO: sempre que descobrir um sinal novo (ou o cliente aceitar/recusar a ligação, preencha aceitou_ligacao, motivo_recusa, periodo_ligacao e um resumo_curto de uma frase para a equipe), chame a ferramenta registrar_qualificacao com a nota atual, os sinais (use "não perguntado" quando faltar), a
 data de retomada sugerida e a próxima ação para o humano. É SÓ pela ferramenta: NUNCA escreva a nota, "---INTERNO---" nem sinais na mensagem ao cliente.
 Se o cliente disser que não quer, pare de insistir, agradeça e registre o motivo na próxima ação.
 `;

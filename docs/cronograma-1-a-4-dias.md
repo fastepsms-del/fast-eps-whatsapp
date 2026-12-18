@@ -32,8 +32,8 @@ Objetivo: levar TODO cliente para a conversa de 15–20 min, onde se entende a o
 - Na mensagem INICIAL o prazo é sempre "1 a 4 dias" (nunca "amanhã", porque ainda não se sabe). Só nas mensagens dos dias 3 e 4, quando a data já é certa, se diz "sai amanhã" ou o dia. A ligação acontece no dia em que o orçamento sair.
 
 ## Horários de envio (pacatos)
-- Só segunda a sexta, em duas janelas: **9h30–11h30** e **13h30–15h30** (Campo Grande). Nunca depois das 16h (fim do expediente), nem no começo da manhã, nem no fim de semana.
-- Rotina diária do sistema: roda às 10h (pode variar até 11h) e só envia dentro da janela. Configurável por `FOLLOWUP_WINDOWS`.
+- Só segunda a sexta, em janelas tranquilas (Campo Grande): **9h30–11h30**, **13h30–15h45** e **18h30–20h**. Evitar o fim do expediente (cerca de 16h às 18h), o começo da manhã e o fim de semana.
+- Rotina diária do sistema: roda às 10h (pode variar até 11h). A janela da noite só funciona com um agendador externo gratuito (ex.: cron-job.org) chamando a rotina. Janelas configuráveis por `FOLLOWUP_WINDOWS`.
 - Medir leitura e resposta por janela e ajustar com os dados.
 
 ## Regras
