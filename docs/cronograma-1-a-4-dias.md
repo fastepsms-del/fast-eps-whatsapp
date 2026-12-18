@@ -7,7 +7,7 @@ Objetivo: o cliente não ficar ocioso enquanto o orçamento é feito (1 a 5 dias
 
 | Dia | Mensagem | Tipo | Se responde | Se não responde |
 |---|---|---|---|---|
-| 0 (na hora) | "Recebi tudo, [Nome]. Seu orçamento chega [amanhã / quinta, dia X]. Assim que eu te enviar, posso te ligar por 15 a 20 minutos pra explicar tudo e alinhar os detalhes? Se preferir só por mensagem, sem problema." | Interativa | "Pode ligar" -> liga no dia do orçamento. "Prefiro mensagem" -> segue só por mensagem | Não insiste; no dia do orçamento a IA pergunta de novo uma vez |
+| 0 (na hora) | "Recebi tudo, [Nome]. Seu orçamento chega [amanhã / quinta, dia X]. Nesse dia a gente te liga por 15 a 20 minutos pra explicar tudo direitinho. Qual horário fica melhor pra você: [10h] ou [15h]?" | Interativa | Escolheu ou sugeriu outro horário: IA confirma "Marcado, [dia, hora]" | Não insiste; dia 1 e dia 3 retomam o horário |
 | 1 (9h30–11h) | Vídeo institucional único (30–45 s): "Pra você chegar na conversa já conhecendo a gente." | **Passiva** | Conversa normal | Nada a fazer |
 | 2 (9h30–11h) | Quiz de 1 pergunta (só para quem já respondeu algo). "O isopor da moldura é o mesmo da caixa de eletrodoméstico? 1) É igual 2) Mesmo material, mas a resistência vem da tela e da argamassa 3) Não tem nada a ver." | Interativa, opcional | IA explica a resposta | Sem "viu?"; o dia 3 entrega a resposta |
 | 3 (14h–16h) | "Seu orçamento sai [amanhã/dia]. Quando sair, já te mando 2 horários pra conversa. Quiz de ontem: a certa era a 2. Leva estas 3 perguntas pra qualquer fornecedor, a gente inclusive: 1) tem tela e argamassa? 2) qual a garantia por escrito? 3) quem instala e em quanto tempo?" Para quem ficou calado: "Posso te chamar assim que o orçamento sair? Responde 👍" | **Passiva** | Conversa normal | Segue para o orçamento |
@@ -15,11 +15,15 @@ Objetivo: o cliente não ficar ocioso enquanto o orçamento é feito (1 a 5 dias
 
 Obs.: o 3D não é prometido no dia 0 (nem todo cliente precisa; quem não sabe o que quer recebe o 3D na hora certa).
 
-## Preferência de contato (decidida no dia 0)
-- **Quer ligação:** quando o orçamento sai, o CRM avisa o responsável (Tony/Gilmar) para ligar NO MESMO DIA, 15 a 20 min. A ligação cobre explicar, ajustar na prática e tentar fechar.
-- **Prefere mensagem:** não liga. A conversa de explicação e o fechamento seguem por mensagem (e áudio, se ele quiser).
-- **Não respondeu:** no dia do orçamento a IA pergunta uma vez: "Posso te ligar hoje pra explicar?". Sem resposta, vai por mensagem.
-- O dia 0 dá uma data real (a IA calcula pelo tipo de pedido: simples = amanhã; mais trabalhado = até o dia 4), nunca "até X dias úteis" vago.
+## Ligação como prioridade (decidida no dia 0)
+Objetivo: levar TODO cliente para a conversa de 15–20 min, onde se entende a objeção real, ajusta o orçamento na prática e se tenta fechar. A IA não oferece "só por mensagem".
+- O dia da ligação é fixo (o dia em que o orçamento sai); o cliente escolhe só o horário (2 opções, ou outro que ele sugerir).
+- **Escolheu/sugeriu horário:** "Marcado, [dia, hora]." O CRM avisa o responsável (Tony/Gilmar) e lembra antes da ligação.
+- **"Não tenho horário / estou corrido":** uma tentativa de contorno: "Entendo! São só 15 minutos. Algum horário menos ruim, no almoço ou no fim do dia?"
+- **Recusou de novo ou deixou claro que não quer ligação:** respeita, "Tranquilo, seguimos por aqui por mensagem", e marca no lead como "só mensagem".
+- **Não respondeu:** dia 1 e dia 3 retomam o horário; no dia do orçamento a IA pergunta uma vez: "Qual horário hoje pra eu te ligar?"; sem resposta, segue por mensagem.
+- No máximo 2 tentativas por pessoa. Insistir além disso vira pressão.
+- A IA dá uma data real (simples = amanhã; mais trabalhado = até o dia 4), nunca "até X dias úteis" vago.
 
 ## Regras
 - Máximo 4 mensagens em 4 dias (3 para quem ficou calado), só em dia útil, nunca com o cliente conversando há menos de 2 horas, nunca "viu?" nem lembrete de mensagem ignorada.
