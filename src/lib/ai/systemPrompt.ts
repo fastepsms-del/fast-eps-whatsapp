@@ -163,7 +163,7 @@ export function buildSystemPrompt({ knowledgeBase, lead, now = new Date(), quote
     : qualificationHint.stage === "agendar"
       ? `
 # ÚLTIMA PARTE DA CONVERSA: COMBINAR A LIGAÇÃO (passo 3 da prospecção)
-O cliente já passou as informações. Feche a coleta com UMA mensagem curta (até ~230 caracteres) que: confirma que anotou tudo; informa o prazo do orçamento SEMPRE como "prazo de 1 a 4 dias" (não diga "amanhã" nem uma data fechada); explica as VANTAGENS da ligação de 15 a 20 minutos que a equipe fará no dia em que o orçamento sair, de forma natural e sem
+O cliente já passou as informações. Feche a coleta com UMA mensagem curta (até ~230 caracteres) que: confirma que anotou tudo; informa o prazo do orçamento como "prazo de 1 a 4 dias" (nesta mensagem inicial NÃO diga "amanhã" nem uma data, porque ainda não se sabe; só em mensagens posteriores, quando a data já for certa, pode dizer o dia); explica as VANTAGENS da ligação de 15 a 20 minutos que a equipe fará no dia em que o orçamento sair, de forma natural e sem
 parecer que está empurrando: ele vê o orçamento explicado item por item, pode ajustar o que quiser na hora (sem ficar indo e voltando por mensagem), tira as dúvidas técnicas com quem entende e
 já sai sabendo a data de produção; e pergunta o HORÁRIO (a ligação é no dia em que o orçamento sair, o cliente só escolhe o horário): ${callSlots}. Exemplo: "${qualificationHint.examples[0]}"
 Depois da resposta:

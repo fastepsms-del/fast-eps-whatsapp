@@ -7,10 +7,10 @@ Objetivo: o cliente não ficar ocioso enquanto o orçamento é feito (1 a 5 dias
 
 | Dia | Mensagem | Tipo | Se responde | Se não responde |
 |---|---|---|---|---|
-| 0 (na hora) | "Recebi tudo, [Nome]. O orçamento tem prazo de 1 a 4 dias. Nesse dia a gente te liga por 15 a 20 minutos pra explicar tudo direitinho. Qual horário fica melhor pra você: [10h] ou [15h]?" | Interativa | Escolheu ou sugeriu outro horário: IA confirma "Marcado, [dia, hora]" | Não insiste; dia 1 e dia 3 retomam o horário |
+| 0 (na hora) | "Recebi tudo, [Nome]. O orçamento tem prazo de 1 a 4 dias. Assim que sair, a gente te liga por 15 a 20 minutos pra explicar tudo direitinho. Qual horário fica melhor pra você: [10h] ou [15h]?" | Interativa | Escolheu ou sugeriu outro horário: IA confirma "Marcado, [dia, hora]" | Não insiste; dia 1 e dia 3 retomam o horário |
 | 1 (9h30–11h) | Vídeo institucional único (30–45 s): "Pra você chegar na conversa já conhecendo a gente." | **Passiva** | Conversa normal | Nada a fazer |
 | 2 (9h30–11h) | Quiz de 1 pergunta (só para quem já respondeu algo). "O isopor da moldura é o mesmo da caixa de eletrodoméstico? 1) É igual 2) Mesmo material, mas a resistência vem da tela e da argamassa 3) Não tem nada a ver." | Interativa, opcional | IA explica a resposta | Sem "viu?"; o dia 3 entrega a resposta |
-| 3 (14h–16h) | "Seu orçamento está no prazo de 1 a 4 dias. Assim que sair, te ligo, como combinamos. Quiz de ontem: a certa era a 2. Leva estas 3 perguntas pra qualquer fornecedor, a gente inclusive: 1) tem tela e argamassa? 2) qual a garantia por escrito? 3) quem instala e em quanto tempo?" Para quem ficou calado: "Posso te chamar assim que o orçamento sair? Responde 👍" | **Passiva** | Conversa normal | Segue para o orçamento |
+| 3 (14h–16h) | "Seu orçamento sai [amanhã / dia X]. Assim que sair, te ligo, como combinamos. Quiz de ontem: a certa era a 2. Leva estas 3 perguntas pra qualquer fornecedor, a gente inclusive: 1) tem tela e argamassa? 2) qual a garantia por escrito? 3) quem instala e em quanto tempo?" Para quem ficou calado: "Posso te chamar assim que o orçamento sair? Responde 👍" | **Passiva** | Conversa normal | Segue para o orçamento |
 | Dia do orçamento | Orçamento + 2 horários de conversa de 15–20 min em até 2 dias úteis (mesmo dia se for quente). Ex.: orçamento na segunda, conversa quarta ou quinta. | Entrega | IA marca o horário e lembra no dia anterior | Playbook pós-orçamento |
 
 Obs.: o 3D não é prometido no dia 0 (nem todo cliente precisa; quem não sabe o que quer recebe o 3D na hora certa).
@@ -29,7 +29,7 @@ Objetivo: levar TODO cliente para a conversa de 15–20 min, onde se entende a o
 - **Recusou de novo ou deixou claro que não quer ligação:** respeita, "Tranquilo, seguimos por aqui por mensagem", e marca no lead como "só mensagem".
 - **Não respondeu:** dia 1 e dia 3 retomam o horário; no dia do orçamento a IA pergunta uma vez: "Qual horário hoje pra eu te ligar?"; sem resposta, segue por mensagem.
 - No máximo 2 tentativas por pessoa. Insistir além disso vira pressão.
-- O prazo do orçamento é dito sempre como "prazo de 1 a 4 dias" (a ligação acontece no dia em que o orçamento sair).
+- Na mensagem INICIAL o prazo é sempre "1 a 4 dias" (nunca "amanhã", porque ainda não se sabe). Só nas mensagens dos dias 3 e 4, quando a data já é certa, se diz "sai amanhã" ou o dia. A ligação acontece no dia em que o orçamento sair.
 
 ## Regras
 - Máximo 4 mensagens em 4 dias (3 para quem ficou calado), só em dia útil, nunca com o cliente conversando há menos de 2 horas, nunca "viu?" nem lembrete de mensagem ignorada.
