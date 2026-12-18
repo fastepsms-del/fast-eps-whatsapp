@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runFollowUpSweep } from "@/lib/followup/followupService";
 import { logEvent } from "@/lib/logger";
+import { runDueScheduledFollowUps } from "@/lib/followup/scheduled";
 
 export const runtime = "nodejs";
 // Evita cache de qualquer tipo nesta rota — cada chamada deve processar de novo.
@@ -20,7 +21,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const result = await runFollowUpSweep();
+    // Primeiro os compromissos agendados e aprovados (data marcada com o cliente), depois o follow-up automático de sempre.
+    const scheduled = await runDueScheduledFollowUps().catch((error) => ({ error: String(error) }));
+    const result = { ...(await runFollowUpSweep()), scheduled };
     await logEvent({ scope: "cron", level: "info", message: "Sweep de follow-up concluído", metadata: result as unknown as Record<string, unknown> });
     return NextResponse.json(result);
   } catch (error) {

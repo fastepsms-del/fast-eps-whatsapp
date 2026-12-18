@@ -29,6 +29,7 @@ export type ActivityKind =
   | "ORCAMENTO_FALTAM_DADOS" // a IA precisa perguntar algo ao cliente
   | "ORCAMENTO_COMPLEXO" // pedido complexo: vai para a equipe
   | "TRANSFERIDO" // passou para a equipe
+  | "FOLLOWUP_AGENDADO" // follow-up agendado enviado ou pulado
   | "QUALIFICACAO" // nota de qualificação mudou
   | "CADASTRO"; // cadastro em lote
 

@@ -8,6 +8,7 @@ const KIND_STYLE: Record<string, { label: string; dot: string; chip: string }> =
   ORCAMENTO_FALTAM_DADOS: { label: "Faltam dados", dot: "bg-orange-500", chip: "bg-orange-50 text-orange-700" },
   ORCAMENTO_COMPLEXO: { label: "Pedido complexo", dot: "bg-violet-500", chip: "bg-violet-50 text-violet-700" },
   TRANSFERIDO: { label: "Passou p/ equipe", dot: "bg-sky-500", chip: "bg-sky-50 text-sky-700" },
+  FOLLOWUP_AGENDADO: { label: "Follow-up agendado", dot: "bg-teal-500", chip: "bg-teal-50 text-teal-700" },
   QUALIFICACAO: { label: "Qualificação", dot: "bg-fuchsia-500", chip: "bg-fuchsia-50 text-fuchsia-700" },
   CADASTRO: { label: "Cadastro", dot: "bg-brand-500", chip: "bg-brand-50 text-brand-700" },
 };

@@ -7,6 +7,7 @@ const NAV_ITEMS: Array<NavItem & { adminOnly: boolean }> = [
   { href: "/admin", label: "Painel", icon: "home", adminOnly: false },
   { href: "/admin/leads", label: "Leads & conversas", icon: "users", adminOnly: false },
   { href: "/admin/atividade", label: "O que a IA fez", icon: "pulse", adminOnly: false },
+  { href: "/admin/agendados", label: "Follow-ups agendados", icon: "calendar", adminOnly: false },
   { href: "/admin/orcamentos", label: "Orçamentos da IA", icon: "quote", adminOnly: false },
   { href: "/admin/settings", label: "Configurações", icon: "settings", adminOnly: true },
   { href: "/admin/whatsapp-evolution", label: "Conexão WhatsApp", icon: "whatsapp", adminOnly: true },

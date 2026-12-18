@@ -110,6 +110,8 @@ interface ExecuteToolsCallbacks {
     quoteBypass?: boolean;
     /** Força o modo de teste (true) ou real (false) nesta chamada; sem valor vale a chave "Modo teste" do painel. */
     quoteTest?: boolean;
+    /** Anotações do que deu certo/errado (usadas no relatório do teste interno de orçamento). */
+    onDiagnostic?: (text: string) => void;
 }
 
 async function executeFunctionCalls(
@@ -151,7 +153,9 @@ async function executeFunctionCalls(
                             // Faltar informação nunca vira "complexo": a IA pergunta ao cliente o que falta.
                             const testNow = callbacks.quoteTest ?? (await getQuoteSettings()).test;
                             const simplicity = checkSimpleQuote(Array.isArray(typedArgs.itens) ? typedArgs.itens : [], typedArgs.precisa_instalacao);
-                            if (!simplicity.simple && simplicity.kind === "dados") {
+                            const itemsGiven = Array.isArray(typedArgs.itens) ? typedArgs.itens.length : 0;
+                            if (!simplicity.simple && simplicity.kind === "dados" && !(testNow && itemsGiven > 0)) {
+                                      callbacks.onDiagnostic?.(`FALTA DE INFORMAÇÃO (não é limitação da IA): ${simplicity.reason}`);
                                       results.push(functionResponsePart(call, {
                                                 status: "faltam_dados",
                                                 motivo: simplicity.reason,
@@ -161,6 +165,8 @@ async function executeFunctionCalls(
                                       }));
                                       break;
                             }
+                            if (!simplicity.simple && simplicity.kind === "dados" && testNow) callbacks.onDiagnostic?.(`Dado incompleto (${simplicity.reason}): enviado mesmo assim, o sistema de orçamentos decide.`);
+                            if (!simplicity.simple && simplicity.kind === "complexo" && testNow) callbacks.onDiagnostic?.(`Pedido grande/complexo (${simplicity.reason}): no teste foi lançado mesmo assim; no envio real iria para a equipe.`);
                             if (!simplicity.simple && !testNow) {
                                       await logEvent({ scope: "ai", level: "info", message: `Orçamento não é simples (${simplicity.reason}), vai para a equipe`, metadata: { leadId: lead.id } });
                                       await recordActivity({ leadId: lead.id, kind: "ORCAMENTO_COMPLEXO", ok: true, title: "Pedido de orçamento complexo: não foi lançado no sistema", detail: `Motivo: ${simplicity.reason}. A IA passa para a equipe montar.` });
@@ -235,15 +241,21 @@ async function executeFunctionCalls(
                                                 instrucao: "Envie o link ao cliente dizendo que é o orçamento. NÃO cite nenhum valor nem estimativa.",
                                       }));
                             } else if (result.kind === "dados") {
+                                      callbacks.onDiagnostic?.(`SISTEMA DE ORÇAMENTOS recusou os dados (422): ${result.errors.map((e) => `${e.campo ?? "?"}: ${e.mensagem ?? ""}`).join("; ") || result.message}`);
                                       results.push(functionResponsePart(call, {
                                                 status: "faltam_dados",
                                                 erros: result.errors,
-                                                instrucao: "Pergunte ao cliente, de forma natural, só o que falta ou está inválido. Não chame de novo até ter.",
+                                                instrucao: testMode
+                                                          ? "MODO TESTE: o sistema recusou estes campos. Corrija com a melhor estimativa (marque em observacoes o que foi ESTIMADO) e chame de novo. Não transfira."
+                                                          : "Pergunte ao cliente, de forma natural, só o que falta ou está inválido. Não chame de novo até ter.",
                                       }));
                             } else {
+                                      callbacks.onDiagnostic?.(`ERRO TÉCNICO NA INTEGRAÇÃO (não é falta de informação): ${result.message}`);
                                       results.push(functionResponsePart(call, {
                                                 status: "erro",
-                                                instrucao: "Diga que a equipe envia o orçamento em breve e chame request_human_handoff (categoria ORCAMENTO_PERSONALIZADO).",
+                                                instrucao: testMode
+                                                          ? "MODO TESTE: houve erro técnico no sistema de orçamentos. NÃO transfira; descreva o erro em uma frase."
+                                                          : "Diga que a equipe envia o orçamento em breve e chame request_human_handoff (categoria ORCAMENTO_PERSONALIZADO).",
                                       }));
                             }
                             break;
@@ -320,12 +332,15 @@ function functionResponsePart(call: FunctionCall, response: Record<string, unkno
  * Botão "Enviar orçamento" do painel: a IA lê a conversa inteira, solicita o orçamento ao sistema com o que já foi combinado e
  * escreve a mensagem para o cliente (com o link, se deu certo; ou a pergunta do que faltou; ou o aviso de que a equipe assume).
  */
-export async function runQuoteFromConversation(lead: Lead, options: { test?: boolean; skipReply?: boolean } = {}): Promise<{ replyText: string; quoteSent: boolean; test: boolean }> {
+export async function runQuoteFromConversation(lead: Lead, options: { test?: boolean; skipReply?: boolean } = {}): Promise<{ replyText: string; quoteSent: boolean; test: boolean; diagnostics: string[] }> {
+  const diagnostics: string[] = [];
   const test = options.test ?? (await getQuoteSettings()).test;
   const knowledgeBase = await getKnowledgeBase();
   const systemPrompt = buildSystemPrompt({ knowledgeBase, lead, quoteEnabled: true, quoteTestMode: test });
   const quoteHistory = await getRecentMessages(lead.id);
-  const contents = buildChatHistory(quoteHistory, await loadMediaOverrides(quoteHistory, { max: 5 }));
+  const mediaStats = { candidates: 0, loaded: 0 };
+  const contents = buildChatHistory(quoteHistory, await loadMediaOverrides(quoteHistory, { max: 5, stats: mediaStats }));
+  if (mediaStats.candidates > 0) diagnostics.push(`Arquivos do cliente: ${mediaStats.candidates} foto(s)/PDF(s) na conversa, ${mediaStats.loaded} lido(s) pela IA${mediaStats.loaded < mediaStats.candidates ? " (os demais não puderam ser baixados do WhatsApp)" : ""}.`);
   contents.push({
     role: "user",
     parts: [
@@ -372,8 +387,9 @@ export async function runQuoteFromConversation(lead: Lead, options: { test?: boo
       onQuote: () => (quoteSent = true),
       quoteBypass: true,
       quoteTest: test,
+      onDiagnostic: (text) => diagnostics.push(text),
     });
-    if (quoteSent && options.skipReply) return { replyText, quoteSent, test };
+    if (quoteSent && options.skipReply) return { replyText, quoteSent, test, diagnostics };
     const modelTurn: Content = response.candidates?.[0]?.content ?? { role: "model", parts: calls.map((call) => ({ functionCall: call })) };
     history = [...history, modelTurn, { role: "user", parts: toolResults }];
     if (quoteSent || round === rounds - 1) break;
@@ -385,9 +401,9 @@ export async function runQuoteFromConversation(lead: Lead, options: { test?: boo
     }, { requireText: true });
     replyText = sanitizeReply(final.text ?? "") || replyText;
   }
-  if (options.skipReply) return { replyText: replyText || "", quoteSent, test };
+  if (options.skipReply) return { replyText: replyText || "", quoteSent, test, diagnostics };
   if (!replyText) throw new Error("IA não retornou texto de resposta");
-  return { replyText, quoteSent, test };
+  return { replyText, quoteSent, test, diagnostics };
 }
 
 /** A IA já perguntou sobre prazo, quem decide ou pesquisa de valores nas últimas mensagens? */

@@ -18,6 +18,7 @@ const ICONS: Record<string, string> = {
   team: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0",
   key: "M15 7a4 4 0 1 1-3.5 6L4 20.5V17h3v-3h3l1.5-1.5A4 4 0 0 1 15 7Z",
   pulse: "M3 12h4l3-8 4 16 3-8h4",
+  calendar: "M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z",
   logs: "M5 5h14M5 10h14M5 15h9M5 20h6",
 };
 

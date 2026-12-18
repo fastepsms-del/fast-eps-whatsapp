@@ -22,10 +22,17 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   const form = await request.formData().catch(() => null);
   const mode = String(form?.get("mode") ?? "");
   try {
-    const { replyText, quoteSent, test } = await runQuoteFromConversation(lead, mode === "test" ? { test: true } : mode === "real" ? { test: false } : {});
+    const { replyText, quoteSent, test, diagnostics } = await runQuoteFromConversation(lead, mode === "test" ? { test: true } : mode === "real" ? { test: false } : {});
     if (test) {
       // Teste: nada vai para o cliente. O link e o resumo ficam numa nota interna na conversa.
-      if (!quoteSent) await recordInternalNote(lead.id, `🧪 TESTE: a IA não gerou o orçamento. Ela diria ao cliente:\n${replyText}`);
+      if (!quoteSent) {
+        await recordInternalNote(
+          lead.id,
+          `🧪 TESTE: o orçamento NÃO foi gerado.\nO que aconteceu:\n${diagnostics.length ? diagnostics.map((d) => `• ${d}`).join("\n") : "• A IA não chamou o sistema de orçamentos (sem erro técnico registrado)."}\n\nO que a IA diria ao cliente:\n${replyText}`,
+        );
+      } else if (diagnostics.length) {
+        await recordInternalNote(lead.id, `🧪 Relatório do teste:\n${diagnostics.map((d) => `• ${d}`).join("\n")}`);
+      }
       url.searchParams.set("notice", quoteSent ? "orcamento_teste_ok" : "orcamento_teste_sem");
       return NextResponse.redirect(url, { status: 303 });
     }

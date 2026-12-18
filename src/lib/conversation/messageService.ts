@@ -55,7 +55,7 @@ const MAX_TOTAL_BASE64 = 14_000_000; // a API do Gemini aceita ~20 MB por pedido
  */
 export async function loadMediaOverrides(
     messages: Message[],
-    opts: { max?: number; afterLastReply?: boolean; skipMessageId?: string } = {},
+    opts: { max?: number; afterLastReply?: boolean; skipMessageId?: string; stats?: { candidates: number; loaded: number } } = {},
   ): Promise<MediaOverride[]> {
     const max = opts.max ?? 4;
     let pool = messages;
@@ -71,6 +71,7 @@ export async function loadMediaOverrides(
           .filter((m) => m.type === "IMAGE" || (m.type === "DOCUMENT" && (m.mediaMimeType ?? "").startsWith("application/pdf")))
           .filter((m) => m.type !== "IMAGE" || /^image\/(jpeg|png|webp|gif)/.test(m.mediaMimeType ?? "image/jpeg"))
           .slice(-max);
+    if (opts.stats) opts.stats.candidates = candidates.length;
     const downloaded = await Promise.all(
           candidates.map(async (m) => {
                 try {
@@ -97,6 +98,7 @@ export async function loadMediaOverrides(
                 ],
           });
     }
+    if (opts.stats) opts.stats.loaded = result.length;
     return result;
 }
 
