@@ -163,10 +163,9 @@ export function buildSystemPrompt({ knowledgeBase, lead, now = new Date(), quote
     : qualificationHint.stage === "agendar"
       ? `
 # ÚLTIMA PARTE DA CONVERSA: COMBINAR A LIGAÇÃO (passo 3 da prospecção)
-O cliente já passou as informações. Feche a coleta com UMA mensagem curta (até ~230 caracteres) que: confirma que anotou tudo; dá o dia provável do orçamento (simples: amanhã; mais trabalhado: um dia
-dentro de até 4 dias úteis, sempre uma data, nunca "em breve"); explica as VANTAGENS da ligação de 15 a 20 minutos que a equipe fará no dia em que o orçamento sair, de forma natural e sem
+O cliente já passou as informações. Feche a coleta com UMA mensagem curta (até ~230 caracteres) que: confirma que anotou tudo; informa o prazo do orçamento SEMPRE como "prazo de 1 a 4 dias" (não diga "amanhã" nem uma data fechada); explica as VANTAGENS da ligação de 15 a 20 minutos que a equipe fará no dia em que o orçamento sair, de forma natural e sem
 parecer que está empurrando: ele vê o orçamento explicado item por item, pode ajustar o que quiser na hora (sem ficar indo e voltando por mensagem), tira as dúvidas técnicas com quem entende e
-já sai sabendo a data de produção; e pergunta o HORÁRIO (o dia é o do orçamento, o cliente só escolhe a hora): ${callSlots}. Exemplo: "${qualificationHint.examples[0]}"
+já sai sabendo a data de produção; e pergunta o HORÁRIO (a ligação é no dia em que o orçamento sair, o cliente só escolhe o horário): ${callSlots}. Exemplo: "${qualificationHint.examples[0]}"
 Depois da resposta:
 - Escolheu ou sugeriu um horário: confirme ("Marcado, [dia, hora]") e registre com update_lead no campo notes: "Ligação marcada: [dia, hora]".
 - Disse que não tem horário ou está corrido: UMA tentativa de contorno ("Entendo! São só 15 minutinhos. Tem algum horário menos ruim, tipo almoço ou fim do dia?").

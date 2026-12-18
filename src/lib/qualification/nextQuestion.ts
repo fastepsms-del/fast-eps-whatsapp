@@ -86,7 +86,7 @@ export function nextQualificationQuestion(history: Message[], qualification: Qua
       key: "ligacao",
       goal: "combinar a ligação de 15 a 20 minutos para o dia em que o orçamento sair",
       examples: [
-        "Anotei tudo! O orçamento sai [amanhã]. Quando sair, te ligo uns 15 min: você vê item por item, ajusta o que quiser na hora e já sai sabendo a data de produção. Qual horário fica melhor, 10h ou 15h?",
+        "Anotei tudo! O orçamento tem prazo de 1 a 4 dias. Assim que sair, te ligo uns 15 min: você vê item por item, ajusta o que quiser na hora e já sai sabendo a data de produção. Qual horário costuma ser melhor pra você, 10h ou 15h?",
       ],
     };
   }
