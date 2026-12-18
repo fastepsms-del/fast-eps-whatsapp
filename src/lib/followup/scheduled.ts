@@ -6,6 +6,7 @@ import { touchLeadOutbound } from "@/lib/leads/leadService";
 import { sendTextMessage } from "@/lib/whatsapp/client";
 import { recordActivity } from "@/lib/activity/aiActivity";
 import { logEvent } from "@/lib/logger";
+import { isCalmSendWindow } from "./sendWindow";
 
 /**
  * Follow-ups AGENDADOS com data e texto (compromissos que a equipe assumiu com o cliente, ex.: "retorno na segunda").
@@ -121,6 +122,8 @@ export interface ScheduledRunResult {
 /** Envia os agendados vencidos e aprovados (rodado pelo cron diário e pelo botão "Enviar agora"). */
 export async function runDueScheduledFollowUps(options: { onlyId?: string } = {}): Promise<ScheduledRunResult> {
   await ensureTable();
+  // Rotina automática só envia em horário pacato (fora dele, os itens continuam agendados). O botão "Enviar agora" não tem essa trava.
+  if (!options.onlyId && !isCalmSendWindow()) return { checked: 0, sent: 0, skipped: 0 };
   const due = options.onlyId
     ? await prisma.$queryRaw<Row[]>`SELECT s.*, l.name, l.profile_name, l.phone FROM scheduled_followups s LEFT JOIN leads l ON l.id = s.lead_id WHERE s.id = ${options.onlyId} AND s.status = 'PENDING'`
     : await prisma.$queryRaw<Row[]>`SELECT s.*, l.name, l.profile_name, l.phone FROM scheduled_followups s LEFT JOIN leads l ON l.id = s.lead_id WHERE s.status = 'PENDING' AND s.approved = true AND s.send_at <= now() ORDER BY s.send_at ASC LIMIT 20`;
