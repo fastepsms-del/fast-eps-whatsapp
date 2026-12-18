@@ -31,4 +31,15 @@ describe("nextQualificationQuestion", () => {
     ];
     expect(nextQualificationQuestion(history, null, { measuresDone: true })?.key).toBe("pesquisa");
   });
+  it("com tudo coletado, combina a ligação uma vez", () => {
+    const history = [
+      msg("INBOUND", "a", 1), msg("OUTBOUND", "Pra quando você imagina a fachada pronta?", 2), msg("INBOUND", "mês que vem", 3),
+      msg("OUTBOUND", "Show.", 4), msg("INBOUND", "ok", 5), msg("OUTBOUND", "Já viu valores em outros lugares?", 6), msg("INBOUND", "sim", 7),
+      msg("OUTBOUND", "Entendi.", 8), msg("INBOUND", "ok", 9), msg("OUTBOUND", "Mais alguém participa da escolha?", 10), msg("INBOUND", "só eu", 11),
+      msg("OUTBOUND", "Fechado.", 12), msg("INBOUND", "beleza", 13),
+    ];
+    expect(nextQualificationQuestion(history, null, { measuresDone: true })?.stage).toBe("agendar");
+    const withOffer = [...history, msg("OUTBOUND", "Te ligo uns 15 min quando o orçamento sair. Qual horário?", 14), msg("INBOUND", "10h", 15)];
+    expect(nextQualificationQuestion(withOffer, null, { measuresDone: true })).toBeNull();
+  });
 });

@@ -38,7 +38,7 @@ const SIGNALS: Signal[] = [
 
 export interface QuestionPlan {
   /** "medidas": ainda falta medida/projeto (essencial). "qualificar": medidas ok, agora a conversa leve de urgência. */
-  stage: "medidas" | "qualificar";
+  stage: "medidas" | "qualificar" | "agendar";
   goal: string;
   examples: string[];
   key: string;
@@ -77,5 +77,21 @@ export function nextQualificationQuestion(history: Message[], qualification: Qua
     if (outbound.some((m) => signal.asked.test(m.content ?? ""))) continue;
     return { stage: "qualificar", goal: signal.goal, examples: signal.examples, key: signal.key };
   }
+
+  // Última parte da conversa: com tudo coletado, a IA combina a ligação de 15–20 min para depois do orçamento (uma vez).
+  const callOffered = outbound.some((m) => CALL_OFFERED.test(m.content ?? ""));
+  if (!callOffered) {
+    return {
+      stage: "agendar",
+      key: "ligacao",
+      goal: "combinar a ligação de 15 a 20 minutos para o dia em que o orçamento sair",
+      examples: [
+        "Anotei tudo! O orçamento sai [amanhã]. Quando sair, te ligo uns 15 min: você vê item por item, ajusta o que quiser na hora e já sai sabendo a data de produção. Qual horário fica melhor, 10h ou 15h?",
+      ],
+    };
+  }
   return null;
 }
+
+/** A IA já ofereceu/combinou a ligação nas mensagens dela? */
+const CALL_OFFERED = /te lig(o|amos)|(vou|a gente|podemos) (te )?ligar|liga[çc][aã]o|15 (a 20 )?min|conversa de 15|marcado/i;

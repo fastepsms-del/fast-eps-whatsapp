@@ -15,6 +15,12 @@ Objetivo: o cliente não ficar ocioso enquanto o orçamento é feito (1 a 5 dias
 
 Obs.: o 3D não é prometido no dia 0 (nem todo cliente precisa; quem não sabe o que quer recebe o 3D na hora certa).
 
+## A ligação é combinada na ÚLTIMA PARTE DA CONVERSA (não numa mensagem à parte)
+Quando o cliente já mandou tudo e a IA terminou as perguntas leves, ela fecha a coleta com UMA mensagem: confirma que anotou, dá o dia provável do orçamento e explica as vantagens da
+ligação de 15–20 min sem empurrar (ver o orçamento item por item, ajustar na hora sem ir e voltar por mensagem, tirar dúvida técnica com quem entende, sair sabendo a data de produção) e pergunta o horário.
+Exemplo: "Anotei tudo! O orçamento sai [amanhã]. Quando sair, te ligo uns 15 min: você vê item por item, ajusta o que quiser na hora e já sai sabendo a data de produção. Qual horário fica melhor, 10h ou 15h?"
+O horário escolhido é gravado nas notas do lead ("Ligação marcada: ..."). Os horários oferecidos vêm da variável CALL_SLOT_OPTIONS (padrão 10h,15h).
+
 ## Ligação como prioridade (decidida no dia 0)
 Objetivo: levar TODO cliente para a conversa de 15–20 min, onde se entende a objeção real, ajusta o orçamento na prática e se tenta fechar. A IA não oferece "só por mensagem".
 - O dia da ligação é fixo (o dia em que o orçamento sai); o cliente escolhe só o horário (2 opções, ou outro que ele sugerir).
