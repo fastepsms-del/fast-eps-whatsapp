@@ -73,9 +73,19 @@ export interface QuoteItemInput {
 }
 
 /** Ponto único de mapeamento dos itens da IA para o formato da API (ajustar aqui se o contrato mudar). */
+/**
+ * Regra da máquina de corte (1 m): metro linear quebrado SEMPRE sobe para o próximo metro inteiro, e só um. 8,2 -> 9; 8,5 -> 9; 8,75 -> 9; 9,1 -> 10;
+ * 7,5 -> 8; inteiro continua igual (8 -> 8). Nunca soma metros a mais além do próximo inteiro.
+ */
+export function roundUpLinearMeters(value: number): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return n;
+  return Math.ceil(n - 1e-9);
+}
+
 export function toApiItem(item: QuoteItemInput): Record<string, unknown> {
   // Nomes confirmados pela API: "metragem" (metros lineares) e "catalogo_codigo" (modelo do catálogo) OU largura_cm + altura_cm.
-  const mapped: Record<string, unknown> = { produto: "moldura_eps", metragem: Number(item.metragem_linear) };
+  const mapped: Record<string, unknown> = { produto: "moldura_eps", metragem: roundUpLinearMeters(Number(item.metragem_linear)) };
   if (item.modelo) mapped.catalogo_codigo = String(item.modelo).trim();
   if (item.largura_cm && item.altura_cm) {
     mapped.largura_cm = Number(item.largura_cm);

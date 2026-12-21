@@ -6,7 +6,7 @@ import { generateContentResilient } from "./generate";
 import { aiTools, solicitarOrcamentoMolduraTool, type SolicitarOrcamentoMolduraArgs, type RegistrarQualificacaoArgs, type ClassifyMessageArgs, type RequestHumanHandoffArgs, type SetLeadStatusArgs, type UpdateLeadArgs } from "./tools";
 import { buildSystemPrompt } from "./systemPrompt";
 import { sanitizeReply } from "./sanitizeReply";
-import { checkSimpleQuote, isLeadEligibleForQuote, requestQuote } from "@/lib/quote/quoteApi";
+import { checkSimpleQuote, isLeadEligibleForQuote, requestQuote, roundUpLinearMeters } from "@/lib/quote/quoteApi";
 import { getKnowledgeBase } from "@/lib/config/knowledgeService";
 import { buildChatHistory, getRecentMessages, loadMediaOverrides, recordInternalNote, setMessageIntent } from "@/lib/conversation/messageService";
 import { getQuoteSettings } from "@/lib/quote/quoteSettings";
@@ -149,6 +149,17 @@ async function executeFunctionCalls(
                 }
                 case "solicitar_orcamento_moldura": {
                             const typedArgs = args as unknown as SolicitarOrcamentoMolduraArgs;
+                            // Regra da máquina de corte (1 m): metro linear quebrado sobe para o próximo inteiro. Aplicado aqui, em código, para não depender da IA.
+                            const roundingNotes: string[] = [];
+                            if (Array.isArray(typedArgs.itens)) {
+                                      typedArgs.itens = typedArgs.itens.map((item) => {
+                                                const original = Number(item.metragem_linear);
+                                                const rounded = roundUpLinearMeters(original);
+                                                if (Number.isFinite(original) && rounded !== original) roundingNotes.push(`${String(original).replace(".", ",")} → ${rounded}`);
+                                                return { ...item, metragem_linear: rounded };
+                                      });
+                                      if (roundingNotes.length > 0) callbacks.onDiagnostic?.(`Metros lineares arredondados para cima (máquina de corte de 1 m): ${roundingNotes.join("; ")}.`);
+                            }
                             // Só pedidos simples saem sozinhos no modo real; no MODO TESTE vai tudo (o link fica interno) para ver até onde a IA consegue.
                             // Faltar informação nunca vira "complexo": a IA pergunta ao cliente o que falta.
                             const testNow = callbacks.quoteTest ?? (await getQuoteSettings()).test;
@@ -188,7 +199,7 @@ async function executeFunctionCalls(
                                       cidade: typedArgs.cidade,
                                       endereco: typedArgs.endereco,
                                       itens: quoteItems,
-                                      observacoes: [typedArgs.observacoes, typedArgs.precisa_instalacao ? "Cliente quer instalação pela Fast EPS." : "", !simplicity.simple ? `Pedido grande/complexo (${simplicity.reason}) lançado em modo teste.` : ""].filter(Boolean).join(" ") || undefined,
+                                      observacoes: [typedArgs.observacoes, roundingNotes.length ? `Metragens arredondadas p/ cima (corte de 1 m): ${roundingNotes.join("; ")}.` : "", typedArgs.precisa_instalacao ? "Cliente quer instalação pela Fast EPS." : "", !simplicity.simple ? `Pedido grande/complexo (${simplicity.reason}) lançado em modo teste.` : ""].filter(Boolean).join(" ") || undefined,
                                       bypassEligibility: callbacks.quoteBypass,
                                       testMode,
                             });
@@ -217,7 +228,7 @@ async function executeFunctionCalls(
                                       callbacks.onQuote?.(result.urlPublica);
                                       await recordInternalNote(
                                                 lead.id,
-                                                `🧪 ORÇAMENTO DE TESTE (não enviado ao cliente)\nComo a IA montou o pedido:\n• Cliente: ${typedArgs.nome}${typedArgs.cidade ? ` · ${typedArgs.cidade}` : ""}${typedArgs.endereco ? ` · ${typedArgs.endereco}` : ""}\n${quoteItems.map((i, n) => `• Item ${n + 1}: ${i.modelo ?? `${i.largura_cm}x${i.altura_cm} cm`} — ${i.metragem_linear} m lineares`).join("\n")}\n• Instalação: ${typedArgs.precisa_instalacao ? "sim" : "não (só material)"}${typedArgs.observacoes ? `\n• Observações da IA: ${typedArgs.observacoes}` : ""}${!simplicity.simple ? `\n• Em produção real isso iria para a equipe (${simplicity.reason}).` : ""}\nLink para conferir no sistema: ${result.urlPublica ?? "(sem link)"}`,
+                                                `🧪 ORÇAMENTO DE TESTE (não enviado ao cliente)\nComo a IA montou o pedido:\n• Cliente: ${typedArgs.nome}${typedArgs.cidade ? ` · ${typedArgs.cidade}` : ""}${typedArgs.endereco ? ` · ${typedArgs.endereco}` : ""}\n${quoteItems.map((i, n) => `• Item ${n + 1}: ${i.modelo ?? `${i.largura_cm}x${i.altura_cm} cm`} — ${i.metragem_linear} m lineares`).join("\n")}\n• Instalação: ${typedArgs.precisa_instalacao ? "sim" : "não (só material)"}${typedArgs.observacoes ? `\n• Observações da IA: ${typedArgs.observacoes}` : ""}${roundingNotes.length ? `\n• Arredondamento (corte de 1 m): ${roundingNotes.join("; ")}` : ""}${!simplicity.simple ? `\n• Em produção real isso iria para a equipe (${simplicity.reason}).` : ""}\nLink para conferir no sistema: ${result.urlPublica ?? "(sem link)"}`,
                                       );
                                       await applyLeadUpdate(lead.id, { name: typedArgs.nome, city: typedArgs.cidade, productInterest: "MOLDURA_EPS", wantsQuote: true });
                                       results.push(functionResponsePart(call, {

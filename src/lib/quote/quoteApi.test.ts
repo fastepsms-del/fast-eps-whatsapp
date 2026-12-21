@@ -57,3 +57,15 @@ describe("checkSimpleQuote: falta de dado x pedido complexo", () => {
     expect(r.kind).toBe("complexo");
   });
 });
+
+import { roundUpLinearMeters } from "./quoteApi";
+describe("roundUpLinearMeters (máquina de corte de 1 m)", () => {
+  it.each([
+    [8.5, 9], [8.75, 9], [8.2, 9], [8.1, 9], [9.1, 10], [9.15, 10], [9.5, 10], [7.5, 8], [8, 8], [9, 9], [0.4, 1], [12, 12],
+  ])("%s -> %s", (input, expected) => {
+    expect(roundUpLinearMeters(input)).toBe(expected);
+  });
+  it("não mexe em valores inválidos", () => {
+    expect(Number.isNaN(roundUpLinearMeters(Number.NaN))).toBe(true);
+  });
+});
