@@ -85,11 +85,13 @@ export function roundUpLinearMeters(value: number): number {
 
 export function toApiItem(item: QuoteItemInput): Record<string, unknown> {
   // Nomes confirmados pela API: "metragem" (metros lineares) e "catalogo_codigo" (modelo do catálogo) OU largura_cm + altura_cm.
+  // Largura x altura têm prioridade: o campo "modelo" às vezes chega com texto descritivo ("fachada frontal"), e a API recusa (422) o que não é um código do catálogo.
   const mapped: Record<string, unknown> = { produto: "moldura_eps", metragem: roundUpLinearMeters(Number(item.metragem_linear)) };
-  if (item.modelo) mapped.catalogo_codigo = String(item.modelo).trim();
   if (item.largura_cm && item.altura_cm) {
     mapped.largura_cm = Number(item.largura_cm);
     mapped.altura_cm = Number(item.altura_cm);
+  } else if (item.modelo) {
+    mapped.catalogo_codigo = String(item.modelo).trim();
   }
   return mapped;
 }

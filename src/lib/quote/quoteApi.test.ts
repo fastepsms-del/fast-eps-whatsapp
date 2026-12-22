@@ -69,3 +69,12 @@ describe("roundUpLinearMeters (máquina de corte de 1 m)", () => {
     expect(Number.isNaN(roundUpLinearMeters(Number.NaN))).toBe(true);
   });
 });
+
+describe("toApiItem: largura x altura vence modelo descritivo", () => {
+  it("não manda catalogo_codigo quando há largura e altura", () => {
+    expect(toApiItem({ modelo: "Fachada frontal (estimado padrão)", largura_cm: 10, altura_cm: 15, metragem_linear: 8.2 })).toEqual({ produto: "moldura_eps", metragem: 9, largura_cm: 10, altura_cm: 15 });
+  });
+  it("usa o código do catálogo quando não há medidas", () => {
+    expect(toApiItem({ modelo: "ripadinho", metragem_linear: 8 })).toEqual({ produto: "moldura_eps", metragem: 8, catalogo_codigo: "ripadinho" });
+  });
+});

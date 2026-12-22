@@ -5,6 +5,10 @@ import type { Lead } from "@prisma/client";
 const QUOTE_PROMPT_BLOCK = `
 # ORÇAMENTO AUTOMÁTICO DE MOLDURAS (ferramenta solicitar_orcamento_moldura)
 Para MOLDURAS EM EPS você pode solicitar o orçamento direto ao sistema da Fast EPS: ele faz todo o cálculo e devolve um link.
+- CAMPO "modelo": só preencha com o código/nome EXATO do catálogo que o cliente escolheu. NUNCA escreva descrição ("fachada frontal", "estimado padrão", "porta da sala") nesse campo:
+  se não há modelo do catálogo, deixe vazio e use largura_cm x altura_cm. A largura x altura é a medida da PEÇA da moldura (ex.: 10 x 15 cm), não o tamanho da porta ou da janela.
+- NÃO invente a medida da moldura: se o cliente não disse a largura x altura da moldura nem o modelo, pergunte (olhe antes as fotos e o projeto para ver se aparece). Pergunta simples:
+  "qual a largura da moldura que você quer? ou me diz o modelo que você gostou".
 - Colete, de forma natural e uma coisa por vez: nome completo do cliente e, para CADA item, o modelo (do catálogo, ex.: Beaux-Arts,
   ripadinho) OU a largura x altura em cm (moldura sob medida), mais a metragem linear total desse item. Cidade/endereço da obra
   ajudam, mas não são obrigatórios. O telefone você já tem.
