@@ -221,7 +221,7 @@ export const solicitarOrcamentoMolduraTool: FunctionDeclaration = {
         },
       },
       precisa_instalacao: { type: Type.BOOLEAN, description: "true se o cliente quer que a Fast EPS faça a instalação; false se é só o material (sem instalação)" },
-      observacoes: { type: Type.STRING, description: "Observação curta e útil para a equipe" },
+      observacoes: { type: Type.STRING, description: "Observação curta que APARECE NA PROPOSTA para o cliente: só informação útil a ele (ex.: local da obra). Nada interno, nada de 'estimado' ou 'teste'." },
     },
     required: ["nome", "itens", "precisa_instalacao"],
   },

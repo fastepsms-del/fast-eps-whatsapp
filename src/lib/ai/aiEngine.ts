@@ -199,7 +199,12 @@ async function executeFunctionCalls(
                                       cidade: typedArgs.cidade,
                                       endereco: typedArgs.endereco,
                                       itens: quoteItems,
-                                      observacoes: [typedArgs.observacoes, roundingNotes.length ? `Metragens arredondadas p/ cima (corte de 1 m): ${roundingNotes.join("; ")}.` : "", typedArgs.precisa_instalacao ? "Cliente quer instalação pela Fast EPS." : "", !simplicity.simple ? `Pedido grande/complexo (${simplicity.reason}) lançado em modo teste.` : ""].filter(Boolean).join(" ") || undefined,
+                                      // "observacoes" aparece na proposta que o cliente vê. No real vai só o que a IA escreveu para o cliente; o diagnóstico (estimativas,
+                                      // arredondamento, "complexo") fica só na nota interna do CRM. No teste, que é interno, vai tudo para facilitar a conferência.
+                                      observacoes: testMode
+                                                ? [typedArgs.observacoes, roundingNotes.length ? `Metragens arredondadas p/ cima (corte de 1 m): ${roundingNotes.join("; ")}.` : "", typedArgs.precisa_instalacao ? "Cliente quer instalação pela Fast EPS." : "", !simplicity.simple ? `Pedido grande/complexo (${simplicity.reason}) lançado em modo teste.` : ""].filter(Boolean).join(" ") || undefined
+                                                : typedArgs.observacoes || undefined,
+                                      modalidade: typedArgs.precisa_instalacao ? "com_instalacao" : "so_material",
                                       bypassEligibility: callbacks.quoteBypass,
                                       testMode,
                             });

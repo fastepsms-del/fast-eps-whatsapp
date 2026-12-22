@@ -83,7 +83,7 @@ export function roundUpLinearMeters(value: number): number {
   return Math.ceil(n - 1e-9);
 }
 
-export function toApiItem(item: QuoteItemInput): Record<string, unknown> {
+export function toApiItem(item: QuoteItemInput, modalidade?: "so_material" | "com_instalacao"): Record<string, unknown> {
   // Nomes confirmados pela API: "metragem" (metros lineares) e "catalogo_codigo" (modelo do catálogo) OU largura_cm + altura_cm.
   // Largura x altura têm prioridade: o campo "modelo" às vezes chega com texto descritivo ("fachada frontal"), e a API recusa (422) o que não é um código do catálogo.
   const mapped: Record<string, unknown> = { produto: "moldura_eps", metragem: roundUpLinearMeters(Number(item.metragem_linear)) };
@@ -93,6 +93,8 @@ export function toApiItem(item: QuoteItemInput): Record<string, unknown> {
   } else if (item.modelo) {
     mapped.catalogo_codigo = String(item.modelo).trim();
   }
+  // Só vai se a API do sistema de orçamentos aceitar (ORCAMENTO_ENVIA_MODALIDADE=1); sem isso, a instalação não entra no cálculo.
+  if (modalidade) mapped.modalidade = modalidade;
   return mapped;
 }
 
@@ -107,6 +109,8 @@ export interface QuoteRequest {
   idempotencyKey?: string;
   /** Força o modo de teste nesta chamada (a rota de teste sempre usa). Senão vale a variável ORCAMENTO_MODO_TESTE=1. */
   testMode?: boolean;
+  /** Instalação ou só material por item, se a API aceitar (variável ORCAMENTO_ENVIA_MODALIDADE=1). */
+  modalidade?: "so_material" | "com_instalacao";
   /** Só para a rota de teste: ignora a regra de "atendimento novo" (a integração continua desligada para clientes reais). */
   bypassEligibility?: boolean;
   /** Só para testes: recebe cada chamada à API (rota, status e resposta, sem a chave). */
@@ -173,7 +177,7 @@ export async function requestQuote(request: QuoteRequest): Promise<QuoteResult> 
       return { ok: false, kind: "erro", errors: extractErrors(cliente.json), message: `HTTP ${cliente.status} no cadastro do cliente` };
     }
 
-    const itens = request.itens.map(toApiItem);
+    const itens = request.itens.map((item) => toApiItem(item, process.env.ORCAMENTO_ENVIA_MODALIDADE === "1" ? request.modalidade : undefined));
     // Mesma chave para o mesmo pedido: se a IA repetir a chamada, a API devolve o mesmo orçamento e não duplica.
     const idempotencyKey = request.idempotencyKey ?? `${request.lead.id}:${JSON.stringify(itens)}`.slice(0, 190);
     const orcamentoPayload = {
