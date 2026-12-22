@@ -44,7 +44,7 @@ export default async function ScheduledPage({ searchParams }: { searchParams: { 
             <form action="/api/admin/scheduled-followups" method="POST">
               <input type="hidden" name="action" value="seed" />
               <button type="submit" className="btn-ghost">
-                Criar os 3 de dezembro (Wilson, Acrísio, Alex)
+                Criar os agendados (Alex, Flávia…)
               </button>
             </form>
             {pendingNotApproved > 0 && (

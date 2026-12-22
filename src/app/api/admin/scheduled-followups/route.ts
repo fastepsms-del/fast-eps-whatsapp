@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { createScheduled, listScheduled, runDueScheduledFollowUps, updateScheduled } from "@/lib/followup/scheduled";
 import { getSessionFromRequest } from "@/lib/session";
+import { findOrCreateLeadByPhone } from "@/lib/leads/leadService";
 import { logEvent } from "@/lib/logger";
 
 export const runtime = "nodejs";
@@ -13,7 +14,7 @@ function parseLocal(value: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-const SEED: Array<{ name: string; query: string; sendAt: string; message: string }> = [
+const SEED: Array<{ name: string; query: string; phone?: string; sendAt: string; message: string }> = [
   {
     name: "Wilson Braga",
     query: "Wilson Braga",
@@ -31,6 +32,14 @@ const SEED: Array<{ name: string; query: string; sendAt: string; message: string
     query: "Alex",
     sendAt: "2027-01-04T07:30",
     message: "Oi, Alex, tudo bem? Aqui é da Fast EPS 👋 Combinamos de retomar nossa conversa depois da sua viagem. Você já voltou? Podemos seguir com o projeto?",
+  },
+  {
+    // Flávia: viajando, volta por volta do dia 10/01 (domingo): vai para segunda, 11/01. Se o lead não existir ainda, é criado pelo telefone.
+    name: "Flávia",
+    query: "Flávia",
+    phone: "6792488744",
+    sendAt: "2027-01-11T07:30",
+    message: "Oi, Flávia, tudo bem? Aqui é da Fast EPS 👋 Conversamos sobre as molduras em EPS e você ia me mandar as informações depois da viagem. Já voltou? Posso te ajudar com as medidas pra gente seguir com o seu orçamento?",
   },
 ];
 
@@ -72,13 +81,26 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       const existing = await listScheduled();
       const problems: string[] = [];
       for (const item of SEED) {
-        const found = await prisma.lead.findMany({ where: { OR: [{ name: { contains: item.query, mode: "insensitive" } }, { profileName: { contains: item.query, mode: "insensitive" } }] }, take: 6 });
+        const sendAt = new Date(`${item.sendAt}:00-04:00`);
+        if (sendAt.getTime() < Date.now()) {
+          problems.push(`${item.name}: a data já passou, agende pelo formulário`);
+          continue;
+        }
+        const digits = item.phone?.replace(/\D/g, "");
+        let found = digits ? await prisma.lead.findMany({ where: { phone: { contains: digits.slice(-8) } }, take: 3 }) : [];
+        if (found.length === 0 && !digits) {
+          found = await prisma.lead.findMany({ where: { OR: [{ name: { contains: item.query, mode: "insensitive" } }, { profileName: { contains: item.query, mode: "insensitive" } }] }, take: 6 });
+        }
+        if (found.length === 0 && digits) {
+          // Telefone novo: cria o lead (celular com DDD; o 55 do Brasil vem na frente).
+          found = [await findOrCreateLeadByPhone(`55${digits}`, item.name)];
+        }
         if (found.length !== 1) {
           problems.push(`${item.name}: ${found.length === 0 ? "não achei o lead" : `vários (${found.map((l) => `${l.name ?? l.profileName} ${l.phone.slice(-4)}`).join(", ")})`}`);
           continue;
         }
         if (existing.some((e) => e.leadId === found[0]!.id && e.status === "PENDING")) continue;
-        await createScheduled({ leadId: found[0]!.id, message: item.message, sendAt: new Date(`${item.sendAt}:00-04:00`) });
+        await createScheduled({ leadId: found[0]!.id, message: item.message, sendAt });
       }
       if (problems.length) back.searchParams.set("notice", `seed:${problems.join(" | ")}`);
     }
